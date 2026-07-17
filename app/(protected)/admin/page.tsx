@@ -1,0 +1,22 @@
+import { auth, signOut } from "@/auth";
+
+const AdminPage = async () => {
+  const session = await auth();
+
+  return (
+    <main>
+      <h1>Admin dashboard</h1>
+      <p>Signed in as {session?.user?.email} (admin).</p>
+      <form
+        action={async () => {
+          "use server";
+          await signOut({ redirectTo: "/login" });
+        }}
+      >
+        <button type="submit">Sign out</button>
+      </form>
+    </main>
+  );
+};
+
+export default AdminPage;

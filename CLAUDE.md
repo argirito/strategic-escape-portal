@@ -53,6 +53,14 @@ scaffolded by an AI agent.
 - Reusing the platform for other trips/destinations (may come later, not a v1 concern)
 - Full legal/compliance waiver system beyond a basic in-app consent flow
 
+## Branding
+- Primary dark color: #1d4f56 (teal)
+- Primary accent color: #dfa89f (dusty pink/coral)
+- Font: Libre Baskerville (serif)
+- Wordmark: "The" in italic, "Strategic Escape" in regular weight, same font family
+- Logo: compass/airplane icon in a circle, available in two variants (teal circle + pink icon,
+  and pink icon only on transparent background)
+
 ## Working style / conventions
 - Spec-first: before implementing a non-trivial feature, write a short spec (what it does,
   acceptance criteria, edge cases) and get it reviewed before implementation starts.
