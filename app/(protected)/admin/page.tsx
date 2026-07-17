@@ -7,6 +7,9 @@ const AdminPage = async () => {
     <main>
       <h1>Admin dashboard</h1>
       <p>Signed in as {session?.user?.email} (admin).</p>
+      <p>
+        <a href="/admin/invite">Invite a participant</a>
+      </p>
       <form
         action={async () => {
           "use server";
