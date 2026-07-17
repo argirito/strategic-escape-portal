@@ -10,6 +10,9 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --color-teal: #1d4f56;
+  --color-blush: #dfa89f;
+  --font-serif: var(--font-libre-baskerville);
 }
 
 @media (prefers-color-scheme: dark) {

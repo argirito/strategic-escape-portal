@@ -54,8 +54,8 @@ scaffolded by an AI agent.
 - Full legal/compliance waiver system beyond a basic in-app consent flow
 
 ## Branding
-- Primary dark color: #1d4f56 (teal)
-- Primary accent color: #dfa89f (dusty pink/coral)
+- Primary color: #dfa89f (dusty pink/coral)
+- Secondary accent color: #1d4f56 (teal)
 - Font: Libre Baskerville (serif)
 - Wordmark: "The" in italic, "Strategic Escape" in regular weight, same font family
 - Logo: compass/airplane icon in a circle, available in two variants (teal circle + pink icon,
