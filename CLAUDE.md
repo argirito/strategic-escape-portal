@@ -68,10 +68,10 @@ scaffolded by an AI agent.
 - TypeScript strict mode.
 - Code, comments, and strings in English. No em dash (—) in any written text; use commas,
   periods, or parentheses instead.
-- Sebastián writes the substantive logic (data model, permissions, auth flow, key tests) by
-  hand or with heavy review. Claude Code can handle mechanical scaffolding and third-party
-  wiring, but everything must be understandable and explainable by Sebastián regardless of who
-  wrote it.
+- All business logic (data model, permissions, auth flow, key tests) is written or
+  heavy-reviewed line by line before being committed. Scaffolding and third-party
+  integration wiring can be delegated, but every part of the codebase must be fully
+  understandable and explainable in a technical interview, regardless of authorship.
 - No invented metrics, data, or business rules. If something is unconfirmed, mark it TBC and
   ask rather than assume.
 
