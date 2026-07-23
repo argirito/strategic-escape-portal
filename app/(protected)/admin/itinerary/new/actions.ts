@@ -112,6 +112,29 @@ export const saveParticipantAssignments = async (input: {
     return { status: "error", message: "No participants to assign." };
   }
 
+  const [eventWithRetreat] = await db
+    .select({
+      retreatStartDate: retreats.startDate,
+      retreatEndDate: retreats.endDate,
+    })
+    .from(events)
+    .innerJoin(retreats, eq(events.retreatId, retreats.id))
+    .where(eq(events.id, eventId));
+
+  if (!eventWithRetreat) {
+    return { status: "error", message: "Event not found." };
+  }
+
+  if (
+    date < eventWithRetreat.retreatStartDate ||
+    date > eventWithRetreat.retreatEndDate
+  ) {
+    return {
+      status: "error",
+      message: "The selected date is outside the retreat's date range.",
+    };
+  }
+
   // Requirement 8: zero duration is invalid for any included participant,
   // in both group and individual mode.
   for (const assignment of assignments) {
