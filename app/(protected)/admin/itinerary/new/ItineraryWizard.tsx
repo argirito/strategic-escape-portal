@@ -73,6 +73,7 @@ const ItineraryWizard = ({
 
   const [isSaving, startSaveTransition] = useTransition();
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const createRetreatSubmit = async (
     _prevState: FormMessage,
@@ -110,6 +111,8 @@ const ItineraryWizard = ({
     if (!selectedRetreat) {
       return { message: "No retreat selected." };
     }
+
+    setSuccessMessage(null);
 
     const titleValue = formData.get("title");
     const descriptionValue = formData.get("description");
@@ -220,9 +223,18 @@ const ItineraryWizard = ({
       : individualIncomplete || hasConflicts) ||
     isSaving;
 
+  const resetParticipantRows = () =>
+    participants.map((participant) => ({
+      participantId: participant.id,
+      excluded: false,
+      startTime: "",
+      endTime: "",
+    }));
+
   const handleSave = () => {
     if (!eventId) return;
     setSaveError(null);
+    setSuccessMessage(null);
 
     const assignments = isGroupEvent
       ? participants.map((participant) => ({
@@ -243,9 +255,23 @@ const ItineraryWizard = ({
         isGroupEvent,
         assignments,
       });
+
       if (result.status === "error") {
         setSaveError(result.message);
+        return;
       }
+
+      setSuccessMessage("Saved successfully.");
+      setStage("event");
+      setEventId(null);
+      setTitle("");
+      setDescription("");
+      setImageUrl("");
+      setIsGroupEvent(false);
+      setDate("");
+      setGroupStart("");
+      setGroupEnd("");
+      setRows(resetParticipantRows());
     });
   };
 
@@ -300,6 +326,7 @@ const ItineraryWizard = ({
       {stage === "event" && selectedRetreat && (
         <section>
           <p>Retreat: {selectedRetreat.name}</p>
+          {successMessage && <p role="status">{successMessage}</p>}
           <form action={eventFormAction}>
             <label htmlFor="title">Title</label>
             <input
