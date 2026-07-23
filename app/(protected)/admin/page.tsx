@@ -10,6 +10,9 @@ const AdminPage = async () => {
       <p>
         <a href="/admin/invite">Invite a participant</a>
       </p>
+      <p>
+        <a href="/admin/itinerary/new">Create Itinerary</a>
+      </p>
       <form
         action={async () => {
           "use server";

@@ -1,4 +1,6 @@
 import {
+  boolean,
+  date,
   integer,
   pgEnum,
   pgTable,
@@ -92,6 +94,63 @@ export const participantProfiles = pgTable("participant_profiles", {
     .notNull()
     .defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const retreats = pgTable("retreats", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID()),
+  name: text("name").notNull(),
+  startDate: date("start_date", { mode: "string" }).notNull(),
+  endDate: date("end_date", { mode: "string" }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const events = pgTable("events", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID()),
+  retreatId: text("retreat_id")
+    .notNull()
+    .references(() => retreats.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  imageUrl: text("image_url"),
+  isGroupEvent: boolean("is_group_event").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+// participant_id intentionally references users.id directly (not
+// participant_profiles.id), matching the invitation flow's model of a
+// participant as a users row with role = 'participant'. Enforced in the
+// Server Actions, not the DB: Postgres can't express an FK condition on a
+// sibling column of the referenced table without a trigger.
+export const participantsEvents = pgTable("participants_events", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID()),
+  participantId: text("participant_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  eventId: text("event_id")
+    .notNull()
+    .references(() => events.id, { onDelete: "cascade" }),
+  // No withTimezone, unlike every other timestamp in this schema: these
+  // store the retreat venue's local wall-clock time as-is, and must never
+  // be reinterpreted through a timezone at read time. mode: "string" so
+  // Drizzle passes the literal "YYYY-MM-DD HH:mm:ss" through untouched
+  // instead of round-tripping it through a JS Date object, which always
+  // carries an implicit UTC instant and would silently reintroduce a
+  // timezone conversion.
+  startDatetime: timestamp("start_datetime", { mode: "string" }).notNull(),
+  endDatetime: timestamp("end_datetime", { mode: "string" }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
 });
