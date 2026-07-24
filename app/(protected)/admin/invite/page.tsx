@@ -1,23 +1,23 @@
-"use client";
+'use client'
 
-import { useActionState } from "react";
-import { inviteParticipant } from "./actions";
+import { useActionState } from 'react'
+import { inviteParticipant } from './actions'
 
-type FormState = { status: "success" | "error"; message: string } | null;
+type FormState = { status: 'success' | 'error'; message: string } | null
 
 const submitAction = async (
   _prevState: FormState,
-  formData: FormData,
+  formData: FormData
 ): Promise<FormState> => {
-  const email = formData.get("email");
-  if (typeof email !== "string" || email.length === 0) {
-    return { status: "error", message: "Please enter a valid email address." };
+  const email = formData.get('email')
+  if (typeof email !== 'string' || email.length === 0) {
+    return { status: 'error', message: 'Please enter a valid email address.' }
   }
-  return inviteParticipant(email);
-};
+  return inviteParticipant(email)
+}
 
 const InviteParticipantPage = () => {
-  const [state, formAction, isPending] = useActionState(submitAction, null);
+  const [state, formAction, isPending] = useActionState(submitAction, null)
 
   return (
     <main>
@@ -33,12 +33,12 @@ const InviteParticipantPage = () => {
           autoComplete="email"
         />
         <button type="submit" disabled={isPending}>
-          {isPending ? "Sending..." : "Send invitation"}
+          {isPending ? 'Sending...' : 'Send invitation'}
         </button>
       </form>
       {state?.message && <p role="status">{state.message}</p>}
     </main>
-  );
-};
+  )
+}
 
-export default InviteParticipantPage;
+export default InviteParticipantPage

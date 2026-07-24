@@ -1,6 +1,7 @@
 # The Strategic Escape — Participant Portal
 
 ## What this is
+
 A private participant portal for a premium five-day retreat business (thestrategicescape.com).
 This is a portfolio project built to demonstrate senior-level frontend/full-stack skills for
 an English-speaking remote job search (target: interviews starting October 2026). Priority is
@@ -8,6 +9,7 @@ interview defensibility: every part of the codebase must be explainable, includi
 scaffolded by an AI agent.
 
 ## Business context
+
 - Real business, run by two co-founders (referred to here as "the admins").
 - The retreat website already promises participants a private portal as step 4 of its booking
   funnel. This portal does not exist yet; we are building it from scratch.
@@ -16,6 +18,7 @@ scaffolded by an AI agent.
   2026 is still the real target date is unconfirmed. Do not assume it as a hard deadline.**
 
 ## Users and roles
+
 - **Admins** (the two co-founders): manage itinerary, approve content, message participants.
   Possibly one assistant added later, not for v1.
 - **Participants**: view their own itinerary, upload photos/video/text, chat with the group,
@@ -24,6 +27,7 @@ scaffolded by an AI agent.
   website or offline; not in scope for this portal).
 
 ## Core domain rules
+
 - Itinerary: same activities across a trip, but the schedule **varies per participant per day**.
   **TBC: level of detail (exact times vs. morning/afternoon/evening blocks) is unconfirmed.**
   Build the data model to support per-participant, per-day entries either way.
@@ -36,6 +40,7 @@ scaffolded by an AI agent.
   why magic link auth (no passwords) was chosen.
 
 ## Stack (decided)
+
 - Next.js App Router, deployed on Vercel
 - Auth.js with magic link login (no passwords, fits the low-friction audience)
 - Postgres (Neon or Supabase, not yet finalized)
@@ -48,12 +53,14 @@ scaffolded by an AI agent.
     confirmation email
 
 ## Out of scope for v1
+
 - In-app payments (card/PayPal support is a possible future roadmap item, not now)
 - Multi-language support
 - Reusing the platform for other trips/destinations (may come later, not a v1 concern)
 - Full legal/compliance waiver system beyond a basic in-app consent flow
 
 ## Branding
+
 - Primary color: #dfa89f (dusty pink/coral)
 - Secondary accent color: #1d4f56 (teal)
 - Font: Libre Baskerville (serif)
@@ -62,6 +69,7 @@ scaffolded by an AI agent.
   and pink icon only on transparent background)
 
 ## Working style / conventions
+
 - Spec-first: before implementing a non-trivial feature, write a short spec (what it does,
   acceptance criteria, edge cases) and get it reviewed before implementation starts.
 - Arrow functions only (`const fn = () => {}`), never function declarations.
@@ -76,4 +84,5 @@ scaffolded by an AI agent.
   ask rather than assume.
 
 ## Rules learned during this project
+
 (this section grows as we go, add one line per mistake corrected)

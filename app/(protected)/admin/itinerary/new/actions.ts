@@ -13,8 +13,7 @@ type Retreat = {
 }
 
 type CreateRetreatState =
-  | { status: 'success'; retreat: Retreat }
-  | { status: 'error'; message: string }
+  { status: 'success'; retreat: Retreat } | { status: 'error'; message: string }
 
 export const createRetreat = async (input: {
   name: string
@@ -46,8 +45,7 @@ export const createRetreat = async (input: {
 }
 
 type CreateEventState =
-  | { status: 'success'; eventId: string }
-  | { status: 'error'; message: string }
+  { status: 'success'; eventId: string } | { status: 'error'; message: string }
 
 export const createEvent = async (input: {
   retreatId: string
@@ -90,8 +88,7 @@ type Assignment = {
 }
 
 type SaveAssignmentsState =
-  | { status: 'success' }
-  | { status: 'error'; message: string }
+  { status: 'success' } | { status: 'error'; message: string }
 
 const toDatetime = (date: string, time: string) => `${date} ${time}:00`
 
