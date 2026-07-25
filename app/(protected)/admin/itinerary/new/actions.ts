@@ -150,11 +150,12 @@ export const saveParticipantAssignments = async (input: {
     end: toDatetime(date, assignment.endTime)
   }))
 
-  // Requirement 7: overlap checks only apply to individual (non-group)
-  // events, by design, group events skip both checks below.
+  // Check B: within this same not-yet-saved event, no two participants can
+  // have overlapping slots (a non-group event has a capacity of one). Only
+  // applies to individual events, a group event assigns the exact same
+  // slot to everyone by design, so participants within it can't conflict
+  // with each other.
   if (!isGroupEvent) {
-    // Check B: within this same not-yet-saved event, no two participants
-    // can have overlapping slots (a non-group event has a capacity of one).
     for (let i = 0; i < withDatetimes.length; i++) {
       for (let j = i + 1; j < withDatetimes.length; j++) {
         const a = withDatetimes[i]
@@ -167,33 +168,35 @@ export const saveParticipantAssignments = async (input: {
         }
       }
     }
+  }
 
-    // Check A: against each participant's own existing bookings on this date,
-    // across any event. Re-queried here rather than trusting the client's
-    // live check, this is the authoritative, final validation.
-    for (const assignment of withDatetimes) {
-      const existing = await db
-        .select({
-          start: participantsEvents.startDatetime,
-          end: participantsEvents.endDatetime
-        })
-        .from(participantsEvents)
-        .where(
-          and(
-            eq(participantsEvents.participantId, assignment.participantId),
-            sql`${participantsEvents.startDatetime}::date = ${date}::date`
-          )
+  // Check A: against each participant's own existing bookings on this date,
+  // across any event. Applies to both modes, a group event can still
+  // double-book someone who already has an individual slot at that time.
+  // Re-queried here rather than trusting the client's live check, this is
+  // the authoritative, final validation.
+  for (const assignment of withDatetimes) {
+    const existing = await db
+      .select({
+        start: participantsEvents.startDatetime,
+        end: participantsEvents.endDatetime
+      })
+      .from(participantsEvents)
+      .where(
+        and(
+          eq(participantsEvents.participantId, assignment.participantId),
+          sql`${participantsEvents.startDatetime}::date = ${date}::date`
         )
-
-      const conflict = existing.some(
-        (row) => row.start < assignment.end && row.end > assignment.start
       )
-      if (conflict) {
-        return {
-          status: 'error',
-          message:
-            'One or more participants already have a booking that overlaps this time.'
-        }
+
+    const conflict = existing.some(
+      (row) => row.start < assignment.end && row.end > assignment.start
+    )
+    if (conflict) {
+      return {
+        status: 'error',
+        message:
+          'One or more participants already have a booking that overlaps this time.'
       }
     }
   }

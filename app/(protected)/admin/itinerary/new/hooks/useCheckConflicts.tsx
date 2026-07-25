@@ -19,6 +19,8 @@ type UseCheckConflicts = {
   includedRows: ParticipantRow[]
   participants: Participant[]
   bookingsByParticipant: Record<string, Booking[]>
+  groupStart: string
+  groupEnd: string
 }
 
 export const useCheckConflicts = ({
@@ -26,12 +28,64 @@ export const useCheckConflicts = ({
   date,
   includedRows,
   participants,
-  bookingsByParticipant
+  bookingsByParticipant,
+  groupStart,
+  groupEnd
 }: UseCheckConflicts) => {
   const conflicts = useMemo(() => {
-    if (isGroupEvent || !date) return {}
-
     const result: Record<string, string> = {}
+    if (!date) return result
+
+    // Existing-bookings check (check A), shared by both modes: does this
+    // participant already have a booking that day overlapping the given
+    // range? Group mode uses this alone, individual mode uses it alongside
+    // check B below.
+    const findExistingConflict = (
+      participantId: string,
+      start: number,
+      end: number
+    ) => {
+      const existingForDay = (
+        bookingsByParticipant[participantId] ?? []
+      ).filter((booking) => booking.start.slice(0, 10) === date)
+
+      return existingForDay.find((booking) =>
+        rangesOverlap(
+          start,
+          end,
+          toMinutes(booking.start.slice(11, 16)),
+          toMinutes(booking.end.slice(11, 16))
+        )
+      )
+    }
+
+    if (isGroupEvent) {
+      // A group event assigns the exact same slot to every participant by
+      // design, so they can't overlap with each other (no check B here).
+      // They can still individually already have a conflicting booking
+      // from some other event, which is what this checks.
+      if (
+        !groupStart ||
+        !groupEnd ||
+        toMinutes(groupStart) >= toMinutes(groupEnd)
+      ) {
+        return result
+      }
+
+      const start = toMinutes(groupStart)
+      const end = toMinutes(groupEnd)
+
+      for (const participant of participants) {
+        const clashing = findExistingConflict(participant.id, start, end)
+        if (clashing) {
+          result[participant.id] =
+            `Already booked ${clashing.start.slice(11, 16)}-${clashing.end.slice(11, 16)} that day.`
+        }
+      }
+
+      return result
+    }
+
     for (const row of includedRows) {
       if (!row.startTime || !row.endTime) continue
       if (toMinutes(row.startTime) >= toMinutes(row.endTime)) {
@@ -61,17 +115,7 @@ export const useCheckConflicts = ({
         continue
       }
 
-      const existingForDay = (
-        bookingsByParticipant[row.participantId] ?? []
-      ).filter((booking) => booking.start.slice(0, 10) === date)
-      const clashing = existingForDay.find((booking) =>
-        rangesOverlap(
-          start,
-          end,
-          toMinutes(booking.start.slice(11, 16)),
-          toMinutes(booking.end.slice(11, 16))
-        )
-      )
+      const clashing = findExistingConflict(row.participantId, start, end)
       if (clashing) {
         result[row.participantId] =
           `Already booked ${clashing.start.slice(11, 16)}-${clashing.end.slice(11, 16)} that day.`
@@ -79,7 +123,15 @@ export const useCheckConflicts = ({
     }
 
     return result
-  }, [includedRows, date, isGroupEvent, bookingsByParticipant, participants])
+  }, [
+    includedRows,
+    date,
+    isGroupEvent,
+    bookingsByParticipant,
+    participants,
+    groupStart,
+    groupEnd
+  ])
 
   return { conflicts }
 }

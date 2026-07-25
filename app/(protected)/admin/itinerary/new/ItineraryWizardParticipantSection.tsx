@@ -59,7 +59,9 @@ export const ItineraryWizardParticipantSection = ({
     date,
     includedRows,
     participants,
-    bookingsByParticipant
+    bookingsByParticipant,
+    groupStart,
+    groupEnd
   })
 
   const groupInvalidDuration =
@@ -78,7 +80,8 @@ export const ItineraryWizardParticipantSection = ({
     !date ||
     (isGroupEvent
       ? groupIncomplete || groupInvalidDuration
-      : individualIncomplete || hasConflicts) ||
+      : individualIncomplete) ||
+    hasConflicts ||
     isSaving
 
   const updateRow = (participantId: string, patch: Partial<ParticipantRow>) => {
@@ -130,6 +133,20 @@ export const ItineraryWizardParticipantSection = ({
           />
           {groupInvalidDuration && (
             <p role="alert">Start time must be before end time.</p>
+          )}
+          {!groupInvalidDuration && hasConflicts && (
+            <ul>
+              {Object.entries(conflicts).map(([participantId, message]) => {
+                const participant = participants.find(
+                  (candidate) => candidate.id === participantId
+                )
+                return (
+                  <li key={participantId} role="alert">
+                    {participant?.name ?? participant?.email}: {message}
+                  </li>
+                )
+              })}
+            </ul>
           )}
         </fieldset>
       ) : (
