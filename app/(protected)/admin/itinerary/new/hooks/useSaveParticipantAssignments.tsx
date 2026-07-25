@@ -14,11 +14,6 @@ type UseSaveParticipantAssignments = {
   onMessage: (m: string | null) => void
 }
 
-// Como el useTransition es un hook que se usa es su función
-// no se modifica el hook como tal, se tiene que traer aquí
-// no es como el useActionState
-// Esto hará 2 cosas, devolverá la función del botón y
-// devolverá en el onSuccess
 export const useSaveParticipantAssignments = ({
   eventId,
   date,
@@ -33,7 +28,6 @@ export const useSaveParticipantAssignments = ({
   const [isSaving, startSaveTransition] = useTransition()
   const [saveError, setSaveError] = useState<string | null>(null)
 
-  // La idea es devolver el uso del botón
   const handleSave = () => {
     if (!eventId) return
 
