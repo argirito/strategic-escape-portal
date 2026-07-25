@@ -34,8 +34,8 @@ export const useCheckConflicts = ({
     const result: Record<string, string> = {}
     for (const row of includedRows) {
       if (!row.startTime || !row.endTime) continue
-      if (row.startTime === row.endTime) {
-        result[row.participantId] = "Start and end time can't be the same."
+      if (toMinutes(row.startTime) >= toMinutes(row.endTime)) {
+        result[row.participantId] = 'Start time must be before end time.'
         continue
       }
 

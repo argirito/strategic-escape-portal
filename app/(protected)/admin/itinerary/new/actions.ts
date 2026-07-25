@@ -132,13 +132,14 @@ export const saveParticipantAssignments = async (input: {
     }
   }
 
-  // Requirement 8: zero duration is invalid for any included participant,
-  // in both group and individual mode.
+  // Requirement 8: start must be strictly before end for any included
+  // participant, in both group and individual mode. String comparison is
+  // safe here, "HH:mm" sorts lexicographically the same as chronologically.
   for (const assignment of assignments) {
-    if (assignment.startTime === assignment.endTime) {
+    if (assignment.startTime >= assignment.endTime) {
       return {
         status: 'error',
-        message: "Start and end time can't be the same."
+        message: 'Start time must be before end time.'
       }
     }
   }

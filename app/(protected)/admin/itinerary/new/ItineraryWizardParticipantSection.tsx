@@ -62,8 +62,8 @@ export const ItineraryWizardParticipantSection = ({
     bookingsByParticipant
   })
 
-  const groupZeroDuration =
-    isGroupEvent && groupStart !== '' && groupStart === groupEnd
+  const groupInvalidDuration =
+    isGroupEvent && groupStart !== '' && groupEnd !== '' && groupStart >= groupEnd
 
   const groupIncomplete = isGroupEvent && (!groupStart || !groupEnd)
 
@@ -77,7 +77,7 @@ export const ItineraryWizardParticipantSection = ({
   const saveDisabled =
     !date ||
     (isGroupEvent
-      ? groupIncomplete || groupZeroDuration
+      ? groupIncomplete || groupInvalidDuration
       : individualIncomplete || hasConflicts) ||
     isSaving
 
@@ -128,8 +128,8 @@ export const ItineraryWizardParticipantSection = ({
             value={groupEnd}
             onChange={(event) => setGroupEnd(event.target.value)}
           />
-          {groupZeroDuration && (
-            <p role="alert">Start and end time can&apos;t be the same.</p>
+          {groupInvalidDuration && (
+            <p role="alert">Start time must be before end time.</p>
           )}
         </fieldset>
       ) : (
