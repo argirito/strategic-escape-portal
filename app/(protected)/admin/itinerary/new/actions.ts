@@ -122,18 +122,13 @@ export const saveParticipantAssignments = async (input: {
     return { status: 'error', message: 'Event not found.' }
   }
 
-  console.log('*****', date, eventWithRetreat)
-
   if (
-    // new Date(date) < new Date(eventWithRetreat.retreatStartDate) ||
-    // new Date(date)  > new Date(eventWithRetreat.retreatEndDate)
     date < eventWithRetreat.retreatStartDate ||
     date > eventWithRetreat.retreatEndDate
   ) {
     return {
       status: 'error',
-      message: `The selected date ${date} is outside the retreat's date range: ${eventWithRetreat.retreatStartDate} - ${eventWithRetreat.retreatEndDate}`
-      // message: "The selected date is outside the retreat's date range."
+      message: "The selected date is outside the retreat's date range."
     }
   }
 
