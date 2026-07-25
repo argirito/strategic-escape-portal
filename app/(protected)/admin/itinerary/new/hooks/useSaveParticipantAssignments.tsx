@@ -1,6 +1,6 @@
 import { useState, useTransition } from 'react'
 import { saveParticipantAssignments } from '../actions'
-import { Participant, ParticipantRow } from '../../types'
+import { ParticipantRow } from '../../types'
 
 type UseSaveParticipantAssignments = {
   eventId: string | null
@@ -8,7 +8,6 @@ type UseSaveParticipantAssignments = {
   isGroupEvent: boolean
   groupStart: string
   groupEnd: string
-  participants: Participant[]
   includedRows: ParticipantRow[]
   onSuccess: () => void
   onMessage: (m: string | null) => void
@@ -20,7 +19,6 @@ export const useSaveParticipantAssignments = ({
   isGroupEvent,
   groupStart,
   groupEnd,
-  participants,
   includedRows,
   onMessage,
   onSuccess
@@ -32,8 +30,8 @@ export const useSaveParticipantAssignments = ({
     if (!eventId) return
 
     const assignments = isGroupEvent
-      ? participants.map((participant) => ({
-          participantId: participant.id,
+      ? includedRows.map((row) => ({
+          participantId: row.participantId,
           startTime: groupStart,
           endTime: groupEnd
         }))

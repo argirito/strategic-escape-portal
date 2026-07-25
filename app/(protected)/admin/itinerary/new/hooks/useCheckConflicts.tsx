@@ -75,10 +75,10 @@ export const useCheckConflicts = ({
       const start = toMinutes(groupStart)
       const end = toMinutes(groupEnd)
 
-      for (const participant of participants) {
-        const clashing = findExistingConflict(participant.id, start, end)
+      for (const row of includedRows) {
+        const clashing = findExistingConflict(row.participantId, start, end)
         if (clashing) {
-          result[participant.id] =
+          result[row.participantId] =
             `Already booked ${clashing.start.slice(11, 16)}-${clashing.end.slice(11, 16)} that day.`
         }
       }

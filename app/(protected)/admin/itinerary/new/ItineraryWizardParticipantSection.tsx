@@ -48,7 +48,6 @@ export const ItineraryWizardParticipantSection = ({
     isGroupEvent,
     groupStart,
     groupEnd,
-    participants,
     includedRows,
     onMessage,
     onSuccess
@@ -67,7 +66,8 @@ export const ItineraryWizardParticipantSection = ({
   const groupInvalidDuration =
     isGroupEvent && groupStart !== '' && groupEnd !== '' && groupStart >= groupEnd
 
-  const groupIncomplete = isGroupEvent && (!groupStart || !groupEnd)
+  const groupIncomplete =
+    isGroupEvent && (!groupStart || !groupEnd || includedRows.length === 0)
 
   const hasConflicts = Object.keys(conflicts).length > 0
 
@@ -114,9 +114,9 @@ export const ItineraryWizardParticipantSection = ({
         onChange={(event) => setDate(event.target.value)}
       />
 
-      {isGroupEvent ? (
+      {isGroupEvent && (
         <fieldset>
-          <legend>Time for all active participants</legend>
+          <legend>Time for included participants</legend>
           <label htmlFor="group-start">Start time</label>
           <input
             id="group-start"
@@ -134,86 +134,80 @@ export const ItineraryWizardParticipantSection = ({
           {groupInvalidDuration && (
             <p role="alert">Start time must be before end time.</p>
           )}
-          {!groupInvalidDuration && hasConflicts && (
-            <ul>
-              {Object.entries(conflicts).map(([participantId, message]) => {
-                const participant = participants.find(
-                  (candidate) => candidate.id === participantId
-                )
-                return (
-                  <li key={participantId} role="alert">
-                    {participant?.name ?? participant?.email}: {message}
-                  </li>
-                )
-              })}
-            </ul>
-          )}
         </fieldset>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Participant</th>
-              <th>Not for this event</th>
-              <th>Start time</th>
-              <th>End time</th>
-              <th>Conflict</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const participant = participants.find(
-                (candidate) => candidate.id === row.participantId
-              )
-              return (
-                <tr key={row.participantId}>
-                  <td>{participant?.name ?? participant?.email}</td>
-                  <td>
-                    <input
-                      type="checkbox"
-                      checked={row.excluded}
-                      onChange={(event) =>
-                        updateRow(row.participantId, {
-                          excluded: event.target.checked
-                        })
-                      }
-                    />
-                  </td>
-                  <td>
-                    <input
-                      type="time"
-                      value={row.startTime}
-                      disabled={row.excluded}
-                      onChange={(event) =>
-                        updateRow(row.participantId, {
-                          startTime: event.target.value
-                        })
-                      }
-                    />
-                  </td>
-                  <td>
-                    <input
-                      type="time"
-                      value={row.endTime}
-                      disabled={row.excluded}
-                      onChange={(event) =>
-                        updateRow(row.participantId, {
-                          endTime: event.target.value
-                        })
-                      }
-                    />
-                  </td>
-                  <td>
-                    {!row.excluded && conflicts[row.participantId] && (
-                      <span role="alert">{conflicts[row.participantId]}</span>
-                    )}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
       )}
+
+      <table>
+        <thead>
+          <tr>
+            <th>Participant</th>
+            <th>Not for this event</th>
+            {!isGroupEvent && (
+              <>
+                <th>Start time</th>
+                <th>End time</th>
+              </>
+            )}
+            <th>Conflict</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const participant = participants.find(
+              (candidate) => candidate.id === row.participantId
+            )
+            return (
+              <tr key={row.participantId}>
+                <td>{participant?.name ?? participant?.email}</td>
+                <td>
+                  <input
+                    type="checkbox"
+                    checked={row.excluded}
+                    onChange={(event) =>
+                      updateRow(row.participantId, {
+                        excluded: event.target.checked
+                      })
+                    }
+                  />
+                </td>
+                {!isGroupEvent && (
+                  <>
+                    <td>
+                      <input
+                        type="time"
+                        value={row.startTime}
+                        disabled={row.excluded}
+                        onChange={(event) =>
+                          updateRow(row.participantId, {
+                            startTime: event.target.value
+                          })
+                        }
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="time"
+                        value={row.endTime}
+                        disabled={row.excluded}
+                        onChange={(event) =>
+                          updateRow(row.participantId, {
+                            endTime: event.target.value
+                          })
+                        }
+                      />
+                    </td>
+                  </>
+                )}
+                <td>
+                  {!row.excluded && conflicts[row.participantId] && (
+                    <span role="alert">{conflicts[row.participantId]}</span>
+                  )}
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
 
       <button type="button" disabled={saveDisabled} onClick={handleSave}>
         {isSaving ? 'Saving...' : 'Save'}
