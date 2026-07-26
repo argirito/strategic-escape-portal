@@ -111,24 +111,32 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  /* Brand theme: mapped from the brand-teal/slate/rose/cream scales above
+     onto shadcn's semantic tokens, so every component that already styles
+     itself via bg-primary/bg-secondary/etc. picks up the brand automatically.
+     .dark is left as shadcn's own unbranded default, dark mode isn't wired
+     up anywhere in the app (no toggle adds the .dark class), so it's inert. */
+  --background: var(--color-brand-cream);
+  --foreground: var(--color-brand-teal-950);
+  --card: var(--color-brand-cream);
+  --card-foreground: var(--color-brand-teal-950);
+  --popover: var(--color-brand-cream);
+  --popover-foreground: var(--color-brand-teal-950);
+  --primary: var(--color-brand-teal-800);
+  --primary-foreground: var(--color-brand-cream);
+  --secondary: var(--color-brand-slate-400);
+  --secondary-foreground: var(--color-brand-teal-950);
+  --muted: var(--color-brand-slate-100);
+  --muted-foreground: var(--color-brand-slate-700);
+  --accent: var(--color-brand-rose-100);
+  --accent-foreground: var(--color-brand-teal-950);
+  /* Left as shadcn's default red: the brand palette (teal/slate/rose) has
+     no error/danger color, inventing one isn't a design decision to make
+     silently. */
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --border: var(--color-brand-slate-200);
+  --input: var(--color-brand-slate-300);
+  --ring: var(--color-brand-slate-300);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
