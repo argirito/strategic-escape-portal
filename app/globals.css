@@ -1,29 +1,200 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  /* ============================================
+     Brand: Teal (dark sections, headings, primary actions)
+     Base: #1d4f56 → lands at step 800
+     ============================================ */
+  --color-brand-teal-50: #f2fbfb;
+  --color-brand-teal-100: #d3f4f3;
+  --color-brand-teal-200: #a6e9e9;
+  --color-brand-teal-300: #72d3d6;
+  --color-brand-teal-400: #45b5bc;
+  --color-brand-teal-500: #2b98a1;
+  --color-brand-teal-600: #207781;
+  --color-brand-teal-700: #1e5f67;
+  --color-brand-teal-800: #1d4f56;
+  --color-brand-teal-900: #1b4146;
+  --color-brand-teal-950: #0a2429;
+
+  /* ============================================
+     Brand: Slate (secondary actions, muted accents)
+     Base: #779da8 → lands at step 400
+     ============================================ */
+  --color-brand-slate-50: #f3f7f8;
+  --color-brand-slate-100: #e0ebed;
+  --color-brand-slate-200: #c5d8dc;
+  --color-brand-slate-300: #9dbbc3;
+  --color-brand-slate-400: #779da8;
+  --color-brand-slate-500: #537b87;
+  --color-brand-slate-600: #476673;
+  --color-brand-slate-700: #3e5660;
+  --color-brand-slate-800: #394951;
+  --color-brand-slate-900: #333f46;
+  --color-brand-slate-950: #1e282e;
+
+  /* ============================================
+     Brand: Rose (light sections, accents on dark bg)
+     Base: #dfa89f → lands at step 400
+     ============================================ */
+  --color-brand-rose-50: #fbf6f5;
+  --color-brand-rose-100: #f8eae8;
+  --color-brand-rose-200: #f2dad6;
+  --color-brand-rose-300: #e9bfb8;
+  --color-brand-rose-400: #dfa89f;
+  --color-brand-rose-500: #c9776a;
+  --color-brand-rose-600: #b35d4f;
+  --color-brand-rose-700: #964b3f;
+  --color-brand-rose-800: #7d4137;
+  --color-brand-rose-900: #693b33;
+  --color-brand-rose-950: #381c17;
+
+  /* ============================================
+     Neutral base (off-white background, not pure white)
+     ============================================ */
+  --color-brand-cream: #fdfaf5;
+
+  /* ============================================
+     Typography
+     Connects to the CSS custom properties exposed by
+     next/font/google via the `variable` option in layout.tsx
+     ============================================ */
+  --font-heading: var(--font-libre-baskerville);
+  --font-body: var(--font-body);
+  --font-label: var(--font-label);
+  --font-sans: var(--font-body);
 }
 
 @theme inline {
-  --color-background: var(--background);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --color-teal: #1d4f56;
-  --color-blush: #dfa89f;
-  --font-serif: var(--font-libre-baskerville);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  /* Brand theme: mapped from the brand-teal/slate/rose/cream scales above
+     onto shadcn's semantic tokens, so every component that already styles
+     itself via bg-primary/bg-secondary/etc. picks up the brand automatically.
+     .dark is left as shadcn's own unbranded default, dark mode isn't wired
+     up anywhere in the app (no toggle adds the .dark class), so it's inert. */
+  --background: var(--color-brand-cream);
+  --foreground: var(--color-brand-teal-950);
+  --card: var(--color-brand-cream);
+  --card-foreground: var(--color-brand-teal-950);
+  --popover: var(--color-brand-cream);
+  --popover-foreground: var(--color-brand-teal-950);
+  --primary: var(--color-brand-teal-800);
+  --primary-foreground: var(--color-brand-cream);
+  --secondary: var(--color-brand-slate-400);
+  --secondary-foreground: var(--color-brand-teal-950);
+  --muted: var(--color-brand-slate-100);
+  --muted-foreground: var(--color-brand-slate-700);
+  --accent: var(--color-brand-rose-100);
+  --accent-foreground: var(--color-brand-teal-950);
+  /* Left as shadcn's default red: the brand palette (teal/slate/rose) has
+     no error/danger color, inventing one isn't a design decision to make
+     silently. */
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: var(--color-brand-slate-200);
+  --input: var(--color-brand-slate-300);
+  --ring: var(--color-brand-slate-300);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
   }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
 }
