@@ -1,7 +1,7 @@
-import { auth, signOut } from "@/auth";
+import { auth, signOut } from '@/auth'
 
 const ParticipantPage = async () => {
-  const session = await auth();
+  const session = await auth()
 
   return (
     <main>
@@ -9,14 +9,14 @@ const ParticipantPage = async () => {
       <p>Signed in as {session?.user?.email} (participant).</p>
       <form
         action={async () => {
-          "use server";
-          await signOut({ redirectTo: "/login" });
+          'use server'
+          await signOut({ redirectTo: '/login' })
         }}
       >
         <button type="submit">Sign out</button>
       </form>
     </main>
-  );
-};
+  )
+}
 
-export default ParticipantPage;
+export default ParticipantPage
