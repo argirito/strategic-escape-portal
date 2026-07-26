@@ -1,21 +1,21 @@
-"use client"
+'use client'
 
-import { useForm } from "react-hook-form"
-import { zodResolver } from "@hookform/resolvers/zod"
-import { z } from "zod"
-import { toast } from "sonner"
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import { toast } from 'sonner'
 
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import {
   Card,
   CardContent,
   CardDescription,
   CardFooter,
   CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+  CardTitle
+} from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -23,37 +23,37 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+  DialogTrigger
+} from '@/components/ui/dialog'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Badge } from "@/components/ui/badge"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Toaster } from "@/components/ui/sonner"
+  SelectValue
+} from '@/components/ui/select'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Badge } from '@/components/ui/badge'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Toaster } from '@/components/ui/sonner'
 
 // shadcn's "form" registry item has no implementation for the radix-nova
 // style (an empty stub, no files), so this composes Input + Label + Button
 // with react-hook-form directly instead of a shadcn Form wrapper.
 const contactSchema = z.object({
-  name: z.string().min(1, "Name is required."),
-  email: z.string().email("Enter a valid email address."),
+  name: z.string().min(1, 'Name is required.'),
+  email: z.string().email('Enter a valid email address.')
 })
 
 type ContactFormValues = z.infer<typeof contactSchema>
 
 const badgeExamples: {
   label: string
-  variant: "default" | "secondary" | "destructive" | "outline"
+  variant: 'default' | 'secondary' | 'destructive' | 'outline'
 }[] = [
-  { label: "Pending", variant: "secondary" },
-  { label: "Confirmed", variant: "default" },
-  { label: "Cancelled", variant: "destructive" },
+  { label: 'Pending', variant: 'secondary' },
+  { label: 'Confirmed', variant: 'default' },
+  { label: 'Cancelled', variant: 'destructive' }
 ]
 
 const StyleGuidePage = () => {
@@ -61,9 +61,9 @@ const StyleGuidePage = () => {
     register,
     handleSubmit,
     reset,
-    formState: { errors },
+    formState: { errors }
   } = useForm<ContactFormValues>({
-    resolver: zodResolver(contactSchema),
+    resolver: zodResolver(contactSchema)
   })
 
   const onSubmit = (values: ContactFormValues) => {
@@ -130,20 +130,16 @@ const StyleGuidePage = () => {
         <form onSubmit={handleSubmit(onSubmit)} className="grid max-w-sm gap-4">
           <div className="grid gap-1.5">
             <Label htmlFor="form-name">Name</Label>
-            <Input id="form-name" {...register("name")} />
+            <Input id="form-name" {...register('name')} />
             {errors.name && (
-              <p className="text-destructive text-sm">
-                {errors.name.message}
-              </p>
+              <p className="text-destructive text-sm">{errors.name.message}</p>
             )}
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="form-email">Email</Label>
-            <Input id="form-email" {...register("email")} />
+            <Input id="form-email" {...register('email')} />
             {errors.email && (
-              <p className="text-destructive text-sm">
-                {errors.email.message}
-              </p>
+              <p className="text-destructive text-sm">{errors.email.message}</p>
             )}
           </div>
           <Button type="submit">Submit</Button>
@@ -165,7 +161,7 @@ const StyleGuidePage = () => {
               <Button size="sm">Action</Button>
             </CardFooter>
           </Card>
-          <Card>
+          <Card className="overflow-hidden pt-0">
             <div className="bg-muted aspect-video w-full rounded-t-xl" />
             <CardHeader>
               <CardTitle>With image</CardTitle>
@@ -257,12 +253,12 @@ const StyleGuidePage = () => {
       <section className="space-y-4">
         <h2 className="font-heading text-2xl">Sonner (toast)</h2>
         <div className="flex gap-3">
-          <Button onClick={() => toast.success("Saved successfully.")}>
+          <Button onClick={() => toast.success('Saved successfully.')}>
             Trigger success
           </Button>
           <Button
             variant="destructive"
-            onClick={() => toast.error("Something went wrong.")}
+            onClick={() => toast.error('Something went wrong.')}
           >
             Trigger error
           </Button>
