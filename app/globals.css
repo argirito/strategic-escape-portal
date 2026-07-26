@@ -5,14 +5,68 @@
   --foreground: #171717;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --color-teal: #1d4f56;
-  --color-blush: #dfa89f;
-  --font-serif: var(--font-libre-baskerville);
+@theme {
+  /* ============================================
+     Brand: Teal (dark sections, headings, primary actions)
+     Base: #1d4f56 → lands at step 800
+     ============================================ */
+  --color-brand-teal-50: #f2fbfb;
+  --color-brand-teal-100: #d3f4f3;
+  --color-brand-teal-200: #a6e9e9;
+  --color-brand-teal-300: #72d3d6;
+  --color-brand-teal-400: #45b5bc;
+  --color-brand-teal-500: #2b98a1;
+  --color-brand-teal-600: #207781;
+  --color-brand-teal-700: #1e5f67;
+  --color-brand-teal-800: #1d4f56;
+  --color-brand-teal-900: #1b4146;
+  --color-brand-teal-950: #0a2429;
+
+  /* ============================================
+     Brand: Slate (secondary actions, muted accents)
+     Base: #779da8 → lands at step 400
+     ============================================ */
+  --color-brand-slate-50: #f3f7f8;
+  --color-brand-slate-100: #e0ebed;
+  --color-brand-slate-200: #c5d8dc;
+  --color-brand-slate-300: #9dbbc3;
+  --color-brand-slate-400: #779da8;
+  --color-brand-slate-500: #537b87;
+  --color-brand-slate-600: #476673;
+  --color-brand-slate-700: #3e5660;
+  --color-brand-slate-800: #394951;
+  --color-brand-slate-900: #333f46;
+  --color-brand-slate-950: #1e282e;
+
+  /* ============================================
+     Brand: Rose (light sections, accents on dark bg)
+     Base: #dfa89f → lands at step 400
+     ============================================ */
+  --color-brand-rose-50: #fbf6f5;
+  --color-brand-rose-100: #f8eae8;
+  --color-brand-rose-200: #f2dad6;
+  --color-brand-rose-300: #e9bfb8;
+  --color-brand-rose-400: #dfa89f;
+  --color-brand-rose-500: #c9776a;
+  --color-brand-rose-600: #b35d4f;
+  --color-brand-rose-700: #964b3f;
+  --color-brand-rose-800: #7d4137;
+  --color-brand-rose-900: #693b33;
+  --color-brand-rose-950: #381c17;
+
+  /* ============================================
+     Neutral base (off-white background, not pure white)
+     ============================================ */
+  --color-brand-cream: #fdfaf5;
+
+  /* ============================================
+     Typography
+     Connects to the CSS custom properties exposed by
+     next/font/google via the `variable` option in layout.tsx
+     ============================================ */
+  --font-heading: var(--font-heading);
+  --font-body: var(--font-body);
+  --font-label: var(--font-label);
 }
 
 @media (prefers-color-scheme: dark) {
