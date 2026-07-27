@@ -1,3 +1,8 @@
+import Link from 'next/link'
+import Image from 'next/image'
+import { Button } from '@/components/ui/button'
+import { CardWrapper } from '@/components/card-wrapper/CardWrapper'
+
 const ERROR_MESSAGES: Record<string, string> = {
   Verification:
     'This sign-in link is invalid, expired, or has already been used. Request a new one from the sign-in page.',
@@ -22,10 +27,24 @@ const AuthErrorPage = async ({ searchParams }: PageProps) => {
   const message = (error && ERROR_MESSAGES[error]) ?? DEFAULT_MESSAGE
 
   return (
-    <main>
-      <h1>Sign-in error</h1>
-      <p>{message}</p>
-      <a href="/login">Back to sign in</a>
+    <main className="flex min-h-screen flex-col items-center justify-center bg-brand-rose-300 px-4">
+      <Image
+        src="/logo/logo_blue.png"
+        alt="The Strategic Escape"
+        width={64}
+        height={64}
+        priority
+        className="mb-6"
+      />
+      <CardWrapper
+        title="Sign-in error"
+        description={message}
+        className="w-full max-w-sm bg-white"
+      >
+        <Button asChild className="w-full">
+          <Link href="/login">Back to sign in</Link>
+        </Button>
+      </CardWrapper>
     </main>
   )
 }
