@@ -10,7 +10,6 @@ type UseSaveParticipantAssignments = {
   groupEnd: string
   includedRows: ParticipantRow[]
   onSuccess: () => void
-  onMessage: (m: string | null) => void
 }
 
 export const useSaveParticipantAssignments = ({
@@ -20,7 +19,6 @@ export const useSaveParticipantAssignments = ({
   groupStart,
   groupEnd,
   includedRows,
-  onMessage,
   onSuccess
 }: UseSaveParticipantAssignments) => {
   const [isSaving, startSaveTransition] = useTransition()
@@ -42,7 +40,6 @@ export const useSaveParticipantAssignments = ({
         }))
 
     setSaveError(null)
-    onMessage(null)
     startSaveTransition(async () => {
       const result = await saveParticipantAssignments({
         eventId,
