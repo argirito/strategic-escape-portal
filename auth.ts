@@ -46,6 +46,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       from: process.env.AUTH_RESEND_FROM,
       maxAge: 60 * 60 * 24,
       async sendVerificationRequest({ identifier: email, url, provider }) {
+        // Link to an explicit confirmation page instead of the real Auth.js
+        // callback URL directly. Automated email scanners can pre-visit a
+        // raw link and burn the single-use token before the human clicks
+        // it; the confirmation page never auto-requests callbackUrl, only
+        // an explicit click does.
+        const confirmUrl = new URL('/verify-request/confirm', url)
+        confirmUrl.searchParams.set('callbackUrl', url)
+
         const res = await fetch('https://api.resend.com/emails', {
           method: 'POST',
           headers: {
@@ -56,8 +64,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             from: provider.from,
             to: email,
             subject: 'Your sign-in link for The Strategic Escape',
-            html: `<p>Click the link below to sign in to The Strategic Escape portal.</p><p><a href="${url}">Sign in</a></p><p>This link expires in 24 hours. If you did not request it, you can ignore this email.</p>`,
-            text: `Sign in to The Strategic Escape portal: ${url}\n\nThis link expires in 24 hours. If you did not request it, you can ignore this email.`
+            html: `<p>Click the link below to sign in to The Strategic Escape portal.</p><p><a href="${confirmUrl}">Sign in</a></p><p>This link expires in 24 hours. If you did not request it, you can ignore this email.</p>`,
+            text: `Sign in to The Strategic Escape portal: ${confirmUrl}\n\nThis link expires in 24 hours. If you did not request it, you can ignore this email.`
           })
         })
 
