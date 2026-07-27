@@ -6,12 +6,14 @@ type FormMessage = { message: string } | null
 
 type UseCreateEventParam = {
   selectedRetreat: Retreat | null
+  eventId: string | null
   onMessage: (value: string | null) => void
   onSuccess: (eventId: string) => void
 }
 
 export const useCreateEvent = ({
   selectedRetreat,
+  eventId,
   onMessage,
   onSuccess
 }: UseCreateEventParam) => {
@@ -37,6 +39,7 @@ export const useCreateEvent = ({
     }
 
     const result = await createEvent({
+      eventId: eventId ?? undefined,
       retreatId: selectedRetreat.id,
       title: titleValue,
       description: descriptionValue,

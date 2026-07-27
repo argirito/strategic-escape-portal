@@ -13,7 +13,8 @@ type Retreat = {
 }
 
 type CreateRetreatState =
-  { status: 'success'; retreat: Retreat } | { status: 'error'; message: string }
+  | { status: 'success'; retreat: Retreat }
+  | { status: 'error'; message: string }
 
 export const createRetreat = async (input: {
   name: string
@@ -45,9 +46,11 @@ export const createRetreat = async (input: {
 }
 
 type CreateEventState =
-  { status: 'success'; eventId: string } | { status: 'error'; message: string }
+  | { status: 'success'; eventId: string }
+  | { status: 'error'; message: string }
 
 export const createEvent = async (input: {
+  eventId?: string
   retreatId: string
   title: string
   description: string
@@ -66,6 +69,24 @@ export const createEvent = async (input: {
       status: 'error',
       message: 'Title and description are required.'
     }
+  }
+
+  if (input.eventId) {
+    const [event] = await db
+      .update(events)
+      .set({
+        title,
+        description,
+        imageUrl: input.imageUrl.trim() || null
+      })
+      .where(eq(events.id, input.eventId))
+      .returning({ id: events.id })
+
+    if (!event) {
+      return { status: 'error', message: 'Event not found.' }
+    }
+
+    return { status: 'success', eventId: event.id }
   }
 
   const [event] = await db
@@ -88,7 +109,8 @@ type Assignment = {
 }
 
 type SaveAssignmentsState =
-  { status: 'success' } | { status: 'error'; message: string }
+  | { status: 'success' }
+  | { status: 'error'; message: string }
 
 const toDatetime = (date: string, time: string) => `${date} ${time}:00`
 
