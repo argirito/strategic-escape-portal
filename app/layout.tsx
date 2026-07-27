@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Archivo, Libre_Baskerville, Open_Sans } from 'next/font/google'
+import { Toaster } from '@/components/ui/sonner'
 import './globals.css'
 
 const libreBaskerville = Libre_Baskerville({
@@ -35,7 +36,10 @@ export default function RootLayout({
       lang="en"
       className={`${libreBaskerville.variable} ${openSans.variable} ${archivo.variable}`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <Toaster />
+      </body>
     </html>
   )
 }
