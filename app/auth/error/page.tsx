@@ -6,7 +6,9 @@ const ERROR_MESSAGES: Record<string, string> = {
   AccessExpired:
     'Your access to this portal has ended. Contact an admin if you believe this is a mistake.',
   Configuration:
-    'Something went wrong on our end. Please try again in a moment.'
+    'Something went wrong on our end. Please try again in a moment.',
+  InvalidCallbackUrl:
+    'This sign-in link is invalid or incomplete. Request a new one from the sign-in page.'
 }
 
 const DEFAULT_MESSAGE = 'Something went wrong. Please try again.'
