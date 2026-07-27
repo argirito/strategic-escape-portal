@@ -148,7 +148,7 @@ const StyleGuidePage = () => {
 
       <section className="space-y-4">
         <h2 className="font-heading text-2xl">Card</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid items-start gap-4 sm:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle>Without image</CardTitle>
