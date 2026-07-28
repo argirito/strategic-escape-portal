@@ -2,7 +2,10 @@ import { db } from '@/db'
 import { participantsEvents, retreats, users } from '@/db/schema'
 import { asc, eq, inArray } from 'drizzle-orm'
 
-export type Booking = Record<string, { start: string; end: string }[]>
+export type Booking = Record<
+  string,
+  { eventId: string; start: string; end: string }[]
+>
 
 export type ItineraryData = {
   retreats: {
@@ -35,6 +38,7 @@ export const getItineraryData = async (): Promise<ItineraryData> => {
     ? await db
         .select({
           participantId: participantsEvents.participantId,
+          eventId: participantsEvents.eventId,
           start: participantsEvents.startDatetime,
           end: participantsEvents.endDatetime
         })
@@ -44,12 +48,12 @@ export const getItineraryData = async (): Promise<ItineraryData> => {
 
   const bookingsByParticipant: Record<
     string,
-    { start: string; end: string }[]
+    { eventId: string; start: string; end: string }[]
   > = {}
 
   for (const row of bookingRows) {
     const bookings = bookingsByParticipant[row.participantId] ?? []
-    bookings.push({ start: row.start, end: row.end })
+    bookings.push({ eventId: row.eventId, start: row.start, end: row.end })
     bookingsByParticipant[row.participantId] = bookings
   }
 

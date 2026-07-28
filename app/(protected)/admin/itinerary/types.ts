@@ -11,7 +11,7 @@ export type Participant = {
   name: string | null
 }
 
-export type Booking = { start: string; end: string }
+export type Booking = { eventId: string; start: string; end: string }
 
 export type ParticipantRow = {
   participantId: string
@@ -23,3 +23,24 @@ export type ParticipantRow = {
 export type Stage = 'retreat' | 'event' | 'participants'
 
 export type FormMessage = { message: string } | null
+
+// day/startTime/endTime are null when the event has no participants_events
+// rows yet (title-only, never reached a successful participants-step save),
+// since an event's date only exists as a derived value from those rows.
+export type ItineraryEvent = {
+  id: string
+  title: string
+  description: string
+  imageUrl: string | null
+  isGroupEvent: boolean
+  assignmentCount: number
+  day: string | null
+  startTime: string | null
+  endTime: string | null
+}
+
+export type EventAssignment = {
+  participantId: string
+  startTime: string
+  endTime: string
+}

@@ -4,6 +4,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { events, participantsEvents, retreats } from '@/db/schema'
 import { auth } from '@/auth'
+import { EventAssignment, ItineraryEvent } from '../types'
 
 type Retreat = {
   id: string
@@ -238,4 +239,105 @@ export const saveParticipantAssignments = async (input: {
   )
 
   return { status: 'success' }
+}
+
+type GetEventsForRetreatState =
+  | { status: 'success'; events: ItineraryEvent[] }
+  | { status: 'error'; message: string }
+
+export const getEventsForRetreat = async (
+  retreatId: string
+): Promise<GetEventsForRetreatState> => {
+  const session = await auth()
+  if (!session?.user || session.user.role !== 'admin') {
+    return { status: 'error', message: 'Not authorized.' }
+  }
+
+  const rows = await db
+    .select({
+      eventId: events.id,
+      title: events.title,
+      description: events.description,
+      imageUrl: events.imageUrl,
+      isGroupEvent: events.isGroupEvent,
+      start: participantsEvents.startDatetime,
+      end: participantsEvents.endDatetime
+    })
+    .from(events)
+    .leftJoin(participantsEvents, eq(participantsEvents.eventId, events.id))
+    .where(eq(events.retreatId, retreatId))
+
+  // Grouped in JS by eventId, same style already used for
+  // bookingsByParticipant in queries.ts, rather than a SQL aggregate. An
+  // event's day/time range only exists once it has >= 1 participants_events
+  // row (events has no date column of its own), the LEFT JOIN's null row
+  // for an event with none is what leaves day/startTime/endTime as null.
+  const eventsById = new Map<string, ItineraryEvent>()
+
+  for (const row of rows) {
+    const current = eventsById.get(row.eventId) ?? {
+      id: row.eventId,
+      title: row.title,
+      description: row.description,
+      imageUrl: row.imageUrl,
+      isGroupEvent: row.isGroupEvent,
+      assignmentCount: 0,
+      day: null,
+      startTime: null,
+      endTime: null
+    }
+
+    if (row.start && row.end) {
+      current.assignmentCount += 1
+      current.day = row.start.slice(0, 10)
+      const startTime = row.start.slice(11, 16)
+      const endTime = row.end.slice(11, 16)
+      // Individual events can have different participants at different
+      // times within the same event, the card shows the overall span the
+      // event covers (earliest start to latest end), not one participant's
+      // slot.
+      current.startTime =
+        !current.startTime || startTime < current.startTime
+          ? startTime
+          : current.startTime
+      current.endTime =
+        !current.endTime || endTime > current.endTime
+          ? endTime
+          : current.endTime
+    }
+
+    eventsById.set(row.eventId, current)
+  }
+
+  return { status: 'success', events: Array.from(eventsById.values()) }
+}
+
+type GetEventAssignmentsState =
+  | { status: 'success'; assignments: EventAssignment[] }
+  | { status: 'error'; message: string }
+
+export const getEventAssignments = async (
+  eventId: string
+): Promise<GetEventAssignmentsState> => {
+  const session = await auth()
+  if (!session?.user || session.user.role !== 'admin') {
+    return { status: 'error', message: 'Not authorized.' }
+  }
+
+  const rows = await db
+    .select({
+      participantId: participantsEvents.participantId,
+      start: participantsEvents.startDatetime,
+      end: participantsEvents.endDatetime
+    })
+    .from(participantsEvents)
+    .where(eq(participantsEvents.eventId, eventId))
+
+  const assignments: EventAssignment[] = rows.map((row) => ({
+    participantId: row.participantId,
+    startTime: row.start.slice(11, 16),
+    endTime: row.end.slice(11, 16)
+  }))
+
+  return { status: 'success', assignments }
 }
