@@ -1,6 +1,6 @@
 'use server'
 
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, ne, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { events, participantsEvents, retreats } from '@/db/schema'
 import { auth } from '@/auth'
@@ -194,10 +194,13 @@ export const saveParticipantAssignments = async (input: {
   }
 
   // Check A: against each participant's own existing bookings on this date,
-  // across any event. Applies to both modes, a group event can still
-  // double-book someone who already has an individual slot at that time.
-  // Re-queried here rather than trusting the client's live check, this is
-  // the authoritative, final validation.
+  // across any event OTHER than this one. Applies to both modes, a group
+  // event can still double-book someone who already has an individual slot
+  // at that time. The current eventId is excluded: re-saving assignments
+  // for an event being edited (its own prior rows still exist at this
+  // point, they're only replaced below) must not self-conflict against
+  // what it's about to replace. Re-queried here rather than trusting the
+  // client's live check, this is the authoritative, final validation.
   for (const assignment of withDatetimes) {
     const existing = await db
       .select({
@@ -208,6 +211,7 @@ export const saveParticipantAssignments = async (input: {
       .where(
         and(
           eq(participantsEvents.participantId, assignment.participantId),
+          ne(participantsEvents.eventId, eventId),
           sql`${participantsEvents.startDatetime}::date = ${date}::date`
         )
       )
@@ -224,19 +228,48 @@ export const saveParticipantAssignments = async (input: {
     }
   }
 
-  // is_group_event is only known once the admin reaches this step (the
-  // checkbox lives here, not in event creation), so it's written now,
-  // alongside the participant rows, only once every check above has passed.
-  await db.update(events).set({ isGroupEvent }).where(eq(events.id, eventId))
+  // Every check above passed. is_group_event, dropping this event's prior
+  // assignment rows, and inserting the new set all happen atomically:
+  // drizzle-orm/neon-http has no db.transaction() support (verified against
+  // the installed driver source, it throws "No transactions support in
+  // neon-http driver"), but db.batch(...) uses Neon's own atomic
+  // multi-statement transaction API in a single HTTP call. Without this, a
+  // failing insert after a successful delete could leave the event with
+  // zero assignments, and re-saving an edited event's assignments would
+  // otherwise accumulate duplicate rows instead of replacing them.
+  await db.batch([
+    db.update(events).set({ isGroupEvent }).where(eq(events.id, eventId)),
+    db
+      .delete(participantsEvents)
+      .where(eq(participantsEvents.eventId, eventId)),
+    db.insert(participantsEvents).values(
+      withDatetimes.map((assignment) => ({
+        participantId: assignment.participantId,
+        eventId,
+        startDatetime: assignment.start,
+        endDatetime: assignment.end
+      }))
+    )
+  ])
 
-  await db.insert(participantsEvents).values(
-    withDatetimes.map((assignment) => ({
-      participantId: assignment.participantId,
-      eventId,
-      startDatetime: assignment.start,
-      endDatetime: assignment.end
-    }))
-  )
+  return { status: 'success' }
+}
+
+type DeleteEventState =
+  | { status: 'success' }
+  | { status: 'error'; message: string }
+
+export const deleteEvent = async (
+  eventId: string
+): Promise<DeleteEventState> => {
+  const session = await auth()
+  if (!session?.user || session.user.role !== 'admin') {
+    return { status: 'error', message: 'Not authorized.' }
+  }
+
+  // participants_events.event_id has onDelete: 'cascade' (verified in
+  // schema.ts), so this alone removes any assignment rows for the event too.
+  await db.delete(events).where(eq(events.id, eventId))
 
   return { status: 'success' }
 }

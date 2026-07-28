@@ -82,7 +82,8 @@ export const ItineraryWizardParticipantSection = ({
     participants,
     bookingsByParticipant,
     groupStart,
-    groupEnd
+    groupEnd,
+    currentEventId: eventId
   })
 
   const groupInvalidDuration =
