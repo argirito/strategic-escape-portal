@@ -43,7 +43,7 @@ const AdminPage = async () => {
           description="Build the day-by-day schedule for this retreat"
         >
           <Button asChild>
-            <Link href="/admin/itinerary/new">Create Itinerary</Link>
+            <Link href="/admin/itinerary/itineraries">Create Itinerary</Link>
           </Button>
         </CardWrapper>
       </div>

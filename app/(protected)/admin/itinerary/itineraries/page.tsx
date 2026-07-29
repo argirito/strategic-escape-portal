@@ -1,7 +1,7 @@
-import ItineraryWizard from './ItineraryWizard'
-import { getItineraryData } from './queries'
+import ItineraryWizard from '../new/ItineraryWizard'
+import { getItineraryData } from '../new/queries'
 
-const ItineraryNewPage = async () => {
+const ItinerariesPage = async () => {
   const { retreats, participants, bookingsByParticipant } =
     await getItineraryData()
 
@@ -14,4 +14,4 @@ const ItineraryNewPage = async () => {
   )
 }
 
-export default ItineraryNewPage
+export default ItinerariesPage
