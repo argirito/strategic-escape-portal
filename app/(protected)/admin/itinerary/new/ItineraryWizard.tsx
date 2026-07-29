@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { useParams, useRouter, useSearchParams } from 'next/navigation'
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 import {
@@ -24,12 +24,7 @@ import {
   Retreat,
   Stage
 } from '../types'
-import {
-  deleteEvent,
-  getEventAssignments,
-  getEventById,
-  getEventsForRetreat
-} from './actions'
+import { deleteEvent, getEventAssignments } from './actions'
 import { ItineraryPreviewCard } from './ItineraryPreviewCard'
 import { ItineraryWizardEventSection } from './ItineraryWizardEventSection'
 import { ItineraryWizardParticipantSection } from './ItineraryWizardParticipantSection'
@@ -58,12 +53,6 @@ type ParticipantFieldsSnapshot = {
   rows: ParticipantRow[]
 }
 
-const blankEventFields: EventFieldsSnapshot = {
-  title: '',
-  description: '',
-  imageUrl: ''
-}
-
 const blankParticipantFields = (participants: Participant[]) => ({
   isGroupEvent: false,
   date: '',
@@ -73,7 +62,7 @@ const blankParticipantFields = (participants: Participant[]) => ({
 })
 
 // Route helpers, one place for the URL shape so every navigation point
-// (and the hydration effect's own urlKey) agrees on it.
+// agrees on it.
 const ITINERARIES_URL = '/admin/itinerary/itineraries'
 const newEventUrl = (retreatId: string) =>
   `${ITINERARIES_URL}/${retreatId}/events/new`
@@ -82,37 +71,73 @@ const eventEditUrl = (
   eventId: string,
   step: 'details' | 'assign'
 ) => `${ITINERARIES_URL}/${retreatId}/events/${eventId}/edit?step=${step}`
-const buildUrlKey = (
-  itineraryId: string | null,
-  eventId: string | null,
-  step: string | null
-) => `${itineraryId ?? ''}:${eventId ?? ''}:${step ?? ''}`
+
+// A pending confirmation for the "discard unsaved changes?" dialog, shared by
+// two triggers: clicking edit on a different event, and clicking cancel on
+// the one currently being edited. Both need the same confirmation, just a
+// different destination once confirmed.
+type PendingDiscardAction =
+  | { type: 'edit'; event: ItineraryEvent }
+  | { type: 'cancel' }
 
 const ItineraryWizard = ({
   retreats,
   participants,
-  bookingsByParticipant
+  bookingsByParticipant,
+  initialStage,
+  initialRetreat,
+  initialEventId,
+  initialEvents
 }: {
   retreats: Retreat[]
   participants: Participant[]
   bookingsByParticipant: Record<string, Booking[]>
+  initialStage: Stage
+  initialRetreat: Retreat | null
+  initialEventId: string | null
+  initialEvents: ItineraryEvent[]
 }) => {
   const router = useRouter()
-  const params = useParams<{ itineraryId?: string; eventId?: string }>()
-  const searchParams = useSearchParams()
 
-  const [stage, setStage] = useState<Stage>('retreat')
-  const [selectedRetreat, setSelectedRetreat] = useState<Retreat | null>(null)
-  const [eventId, setEventId] = useState<string | null>(null)
+  // stage / selectedRetreat / eventId are resolved server-side from the URL
+  // (see the three page.tsx files under itinerary/itineraries/) and never
+  // change within a single mount: every wizard-step transition in this app
+  // navigates to a different route, which always remounts this component
+  // fresh with new initial* props. There is no in-place "switch step"
+  // interaction left to model as client state for these three.
+  const stage = initialStage
+  const selectedRetreat = initialRetreat
+  const eventId = initialEventId
 
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
-  const [imageUrl, setImageUrl] = useState('')
+  const editingEvent = eventId
+    ? (initialEvents.find((event) => event.id === eventId) ?? null)
+    : null
+  const editingEventScheduled = Boolean(
+    editingEvent?.day && editingEvent.assignmentCount > 0
+  )
 
-  const [isGroupEvent, setIsGroupEvent] = useState(false)
-  const [date, setDate] = useState('')
-  const [groupStart, setGroupStart] = useState('')
-  const [groupEnd, setGroupEnd] = useState('')
+  const [title, setTitle] = useState(editingEvent?.title ?? '')
+  const [description, setDescription] = useState(
+    editingEvent?.description ?? ''
+  )
+  const [imageUrl, setImageUrl] = useState(editingEvent?.imageUrl ?? '')
+
+  const [isGroupEvent, setIsGroupEvent] = useState(
+    editingEvent?.isGroupEvent ?? false
+  )
+  const [date, setDate] = useState(
+    editingEventScheduled ? (editingEvent?.day ?? '') : ''
+  )
+  const [groupStart, setGroupStart] = useState(
+    editingEventScheduled && editingEvent?.isGroupEvent
+      ? (editingEvent.startTime ?? '')
+      : ''
+  )
+  const [groupEnd, setGroupEnd] = useState(
+    editingEventScheduled && editingEvent?.isGroupEvent
+      ? (editingEvent.endTime ?? '')
+      : ''
+  )
 
   const [rows, setRows] = useState<ParticipantRow[]>(() =>
     resetParticipantRows(participants)
@@ -120,23 +145,28 @@ const ItineraryWizard = ({
 
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
-  // Baselines for the "unsaved data" check on edit-click: the state a form
-  // was loaded with, blank for a new event, the event's real values for
-  // edit mode. Comparing live state against these (not against "is it
-  // empty") means switching from editing one event to editing another
-  // without touching anything doesn't falsely report unsaved changes.
-  const [baselineEventFields, setBaselineEventFields] =
-    useState<EventFieldsSnapshot>(blankEventFields)
+  // Baselines for the "unsaved data" check on edit-click/cancel-click: the
+  // state a form was loaded with, blank for a new event, the event's real
+  // values for edit mode. Rows start blank here even for a scheduled event
+  // being edited, matching the rows state above, they're filled in together
+  // by the assignment-preload effect below, once that resolves, so there's
+  // no false "unsaved changes" flash while it's still loading.
+  const [baselineEventFields] = useState<EventFieldsSnapshot>({
+    title: editingEvent?.title ?? '',
+    description: editingEvent?.description ?? '',
+    imageUrl: editingEvent?.imageUrl ?? ''
+  })
   const [baselineParticipantFields, setBaselineParticipantFields] =
-    useState<ParticipantFieldsSnapshot>(() =>
-      blankParticipantFields(participants)
-    )
+    useState<ParticipantFieldsSnapshot>(() => blankParticipantFields(participants))
 
-  const [events, setEvents] = useState<ItineraryEvent[]>([])
-  const [selectedDay, setSelectedDay] = useState('')
-  const [editTargetEvent, setEditTargetEvent] = useState<ItineraryEvent | null>(
-    null
+  const [events, setEvents] = useState<ItineraryEvent[]>(initialEvents)
+  const [selectedDay, setSelectedDay] = useState(
+    editingEventScheduled
+      ? (editingEvent?.day ?? '')
+      : (selectedRetreat?.startDate ?? '')
   )
+  const [pendingDiscardAction, setPendingDiscardAction] =
+    useState<PendingDiscardAction | null>(null)
   const [deleteTargetEvent, setDeleteTargetEvent] =
     useState<ItineraryEvent | null>(null)
 
@@ -161,76 +191,26 @@ const ItineraryWizard = ({
         ? hasUnsavedParticipantChanges
         : false
 
-  const refreshEvents = async (retreat: Retreat | null) => {
-    if (!retreat) {
-      setEvents([])
-      return
-    }
-    const result = await getEventsForRetreat(retreat.id)
-    if (result.status === 'success') {
-      setEvents(result.events)
-    }
-  }
-
+  // Preloads the per-participant assignment rows for a scheduled event being
+  // edited. This is the one piece of edit-mode data that genuinely can't be
+  // resolved server-side without duplicating the row-building logic there,
+  // everything else (title/description/isGroupEvent/day/time range) already
+  // comes from initialEvents. Depends only on eventId, a prop that's fixed
+  // for the lifetime of this mount, so this runs exactly once, no ref-based
+  // bookkeeping needed to avoid re-processing.
   useEffect(() => {
-    if (!selectedRetreat) return
+    if (!eventId || !editingEventScheduled || !editingEvent) return
 
     let cancelled = false
 
-    getEventsForRetreat(selectedRetreat.id).then((result) => {
-      if (!cancelled && result.status === 'success') {
-        setEvents(result.events)
-      }
-    })
+    getEventAssignments(eventId).then((result) => {
+      if (cancelled || result.status !== 'success') return
 
-    return () => {
-      cancelled = true
-    }
-  }, [selectedRetreat])
-
-  const resetFormFieldsToBlank = () => {
-    setEventId(null)
-    setTitle('')
-    setDescription('')
-    setImageUrl('')
-    setIsGroupEvent(false)
-    setDate('')
-    setGroupStart('')
-    setGroupEnd('')
-    setRows(resetParticipantRows(participants))
-    setBaselineEventFields(blankEventFields)
-    setBaselineParticipantFields(blankParticipantFields(participants))
-  }
-
-  // retreatOverride exists for the URL-hydration effect: it resolves a
-  // retreat from the URL and needs this same "start of a new event" reset
-  // in the same pass, before setSelectedRetreat's own update has become
-  // visible to this closure (state updates aren't readable synchronously
-  // within the same effect run).
-  const resetToNewEvent = (retreatOverride?: Retreat | null) => {
-    resetFormFieldsToBlank()
-    setStage('event')
-    setSelectedDay((retreatOverride ?? selectedRetreat)?.startDate ?? '')
-  }
-
-  const applyEdit = async (event: ItineraryEvent) => {
-    setEventId(event.id)
-    setTitle(event.title)
-    setDescription(event.description)
-    setImageUrl(event.imageUrl ?? '')
-    setBaselineEventFields({
-      title: event.title,
-      description: event.description,
-      imageUrl: event.imageUrl ?? ''
-    })
-
-    if (event.day && event.assignmentCount > 0) {
-      setSelectedDay(event.day)
-
-      const result = await getEventAssignments(event.id)
-      const assignments = result.status === 'success' ? result.assignments : []
       const assignmentByParticipant = new Map(
-        assignments.map((assignment) => [assignment.participantId, assignment])
+        result.assignments.map((assignment) => [
+          assignment.participantId,
+          assignment
+        ])
       )
 
       const preloadedRows: ParticipantRow[] = participants.map(
@@ -252,142 +232,59 @@ const ItineraryWizard = ({
         }
       )
 
-      setIsGroupEvent(event.isGroupEvent)
-      setDate(event.day)
       setRows(preloadedRows)
-      setGroupStart(event.isGroupEvent ? (event.startTime ?? '') : '')
-      setGroupEnd(event.isGroupEvent ? (event.endTime ?? '') : '')
       setBaselineParticipantFields({
-        isGroupEvent: event.isGroupEvent,
-        date: event.day,
-        groupStart: event.isGroupEvent ? (event.startTime ?? '') : '',
-        groupEnd: event.isGroupEvent ? (event.endTime ?? '') : '',
+        isGroupEvent: editingEvent.isGroupEvent,
+        date: editingEvent.day ?? '',
+        groupStart: editingEvent.isGroupEvent
+          ? (editingEvent.startTime ?? '')
+          : '',
+        groupEnd: editingEvent.isGroupEvent
+          ? (editingEvent.endTime ?? '')
+          : '',
         rows: preloadedRows
       })
-    } else {
-      // Unscheduled event: no participants_events rows exist for it yet,
-      // nothing to preload, behaves like a normal new event once in the
-      // participants step.
-      setIsGroupEvent(event.isGroupEvent)
-      setDate('')
-      setGroupStart('')
-      setGroupEnd('')
-      setRows(resetParticipantRows(participants))
-      setBaselineParticipantFields(blankParticipantFields(participants))
-    }
-
-    setStage('event')
-  }
-
-  // --- URL as the source of truth for navigation state -------------------
-  //
-  // hydratedUrlKeyRef tracks the last urlKey this component has already
-  // acted on. Every user-initiated navigation (below) updates state AND
-  // pushes the URL together, and records the key it just pushed to in this
-  // ref before doing so. When that push lands and the URL params/search
-  // params actually change, the effect below fires again, sees its key
-  // already matches what was recorded, and does nothing further, instead
-  // of redundantly re-deriving (and potentially re-fetching or stomping
-  // in-progress edits on) state it already set directly.
-  //
-  // A real external change (reload, browser back/forward, a hand-typed
-  // URL) was never pre-recorded, so its key won't match, and the effect
-  // does the actual hydration work in that case.
-  const itineraryIdParam =
-    typeof params.itineraryId === 'string' ? params.itineraryId : null
-  const eventIdParam =
-    typeof params.eventId === 'string' ? params.eventId : null
-  const stepParam = searchParams.get('step')
-  const urlKey = buildUrlKey(itineraryIdParam, eventIdParam, stepParam)
-
-  const hydratedUrlKeyRef = useRef<string | null>(null)
-
-  useEffect(() => {
-    if (hydratedUrlKeyRef.current === urlKey) return
-    hydratedUrlKeyRef.current = urlKey
-
-    // The whole hydration runs from a resolved-promise callback rather than
-    // directly in the effect body, same reasoning as the events-fetch effect
-    // above: react-hooks/set-state-in-effect flags synchronous setState calls
-    // made straight in an effect's body, but not ones made from inside a
-    // callback the effect merely schedules.
-    Promise.resolve().then(() => {
-      if (!itineraryIdParam) {
-        resetFormFieldsToBlank()
-        setSelectedRetreat(null)
-        setSelectedDay('')
-        setStage('retreat')
-        return
-      }
-
-      const retreat = retreats.find(
-        (candidate) => candidate.id === itineraryIdParam
-      )
-      setSelectedRetreat(retreat ?? null)
-
-      if (!retreat) {
-        setStage('retreat')
-        return
-      }
-
-      if (!eventIdParam) {
-        resetToNewEvent(retreat)
-        return
-      }
-
-      const targetStage: Stage = stepParam === 'assign' ? 'participants' : 'event'
-      const localEvent = events.find((candidate) => candidate.id === eventIdParam)
-
-      if (localEvent) {
-        applyEdit(localEvent).then(() => setStage(targetStage))
-        return
-      }
-
-      // Known gap covered here: a reload landing directly on an edit URL
-      // races the async getEventsForRetreat fetch (the effect above), events
-      // is very often still empty at this point, not just in rare cases.
-      // getEventById fetches that one event directly instead of assuming
-      // it's already in the local array.
-      getEventById(eventIdParam).then((result) => {
-        if (result.status === 'success') {
-          applyEdit(result.event).then(() => setStage(targetStage))
-        }
-      })
     })
-    // Only urlKey identifies a real navigation, the functions/arrays this
-    // effect closes over change every render but shouldn't re-trigger it.
+
+    return () => {
+      cancelled = true
+    }
+    // eventId alone identifies this mount's target event, the other values
+    // this closes over come from props/participants that are stable for the
+    // same reason.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlKey])
-
-  const handleSelectedRetreat = (retreat: Retreat | null) => {
-    setSelectedRetreat(retreat)
-    setSelectedDay(retreat?.startDate ?? '')
-  }
-
-  const handleAdvanceToEvent = (retreat: Retreat) => {
-    hydratedUrlKeyRef.current = buildUrlKey(retreat.id, null, null)
-    router.push(newEventUrl(retreat.id))
-    setStage('event')
-  }
+  }, [eventId])
 
   const confirmEdit = (event: ItineraryEvent) => {
-    if (selectedRetreat) {
-      hydratedUrlKeyRef.current = buildUrlKey(
-        selectedRetreat.id,
-        event.id,
-        'details'
-      )
-      router.push(eventEditUrl(selectedRetreat.id, event.id, 'details'))
-    }
-    applyEdit(event)
+    if (!selectedRetreat) return
+    router.push(eventEditUrl(selectedRetreat.id, event.id, 'details'))
   }
 
   const handleEditClick = (event: ItineraryEvent) => {
     if (hasUnsavedChanges) {
-      setEditTargetEvent(event)
+      setPendingDiscardAction({ type: 'edit', event })
       return
     }
     confirmEdit(event)
+  }
+
+  const handleCancelEditClick = () => {
+    if (!selectedRetreat) return
+    if (hasUnsavedChanges) {
+      setPendingDiscardAction({ type: 'cancel' })
+      return
+    }
+    router.push(newEventUrl(selectedRetreat.id))
+  }
+
+  const confirmPendingDiscard = () => {
+    if (!pendingDiscardAction) return
+    if (pendingDiscardAction.type === 'edit') {
+      confirmEdit(pendingDiscardAction.event)
+    } else if (selectedRetreat) {
+      router.push(newEventUrl(selectedRetreat.id))
+    }
+    setPendingDiscardAction(null)
   }
 
   const handleDeleteClick = (event: ItineraryEvent) => {
@@ -398,41 +295,34 @@ const ItineraryWizard = ({
     if (!deleteTargetEvent) return
 
     const target = deleteTargetEvent
-    const result = await deleteEvent(target.id)
+    setDeleteTargetEvent(null)
 
-    if (result.status === 'success') {
-      if (target.id === eventId) {
-        if (selectedRetreat) {
-          hydratedUrlKeyRef.current = buildUrlKey(selectedRetreat.id, null, null)
-          router.push(newEventUrl(selectedRetreat.id))
-        }
-        resetToNewEvent()
-      }
-      await refreshEvents(selectedRetreat)
+    const result = await deleteEvent(target.id)
+    if (result.status !== 'success') return
+
+    if (target.id === eventId) {
+      // The event being edited was just deleted from under it, the whole
+      // form is stale, navigate back to a blank new-event state (a fresh
+      // mount, correct data by construction) rather than trying to reset
+      // this instance's own fields in place.
+      if (selectedRetreat) router.push(newEventUrl(selectedRetreat.id))
+      return
     }
 
-    setDeleteTargetEvent(null)
+    // Deleting a different event than the one being edited doesn't
+    // navigate, this instance stays mounted, update its events list in
+    // place, the exact change is already known, no need to re-fetch it.
+    setEvents((prev) => prev.filter((event) => event.id !== target.id))
   }
 
   const handleBack = () => {
     if (stage === 'event') {
-      hydratedUrlKeyRef.current = buildUrlKey(null, null, null)
       router.push(ITINERARIES_URL)
-      resetFormFieldsToBlank()
-      setSelectedRetreat(null)
-      setSelectedDay('')
-      setStage('retreat')
       return
     }
     if (stage === 'participants') {
       if (!selectedRetreat || !eventId) return
-      hydratedUrlKeyRef.current = buildUrlKey(
-        selectedRetreat.id,
-        eventId,
-        'details'
-      )
       router.push(eventEditUrl(selectedRetreat.id, eventId, 'details'))
-      setStage('event')
       return
     }
   }
@@ -488,8 +378,9 @@ const ItineraryWizard = ({
         {stage === 'retreat' && (
           <ItineraryWizardRetreatSection
             retreats={retreats}
-            onSelectedRetreat={handleSelectedRetreat}
-            onAdvanceToEvent={handleAdvanceToEvent}
+            onAdvanceToEvent={(retreat) =>
+              router.push(newEventUrl(retreat.id))
+            }
           />
         )}
 
@@ -513,17 +404,8 @@ const ItineraryWizard = ({
                   selectedRetreat={selectedRetreat}
                   successMessage={successMessage}
                   setSuccessMessage={setSuccessMessage}
-                  onEventCreated={async (id) => {
-                    hydratedUrlKeyRef.current = buildUrlKey(
-                      selectedRetreat.id,
-                      id,
-                      'assign'
-                    )
+                  onEventCreated={(id) => {
                     router.push(eventEditUrl(selectedRetreat.id, id, 'assign'))
-                    setEventId(id)
-                    setBaselineEventFields({ title, description, imageUrl })
-                    setStage('participants')
-                    await refreshEvents(selectedRetreat)
                   }}
                 />
               )}
@@ -544,17 +426,8 @@ const ItineraryWizard = ({
                   setRows={setRows}
                   participants={participants}
                   bookingsByParticipant={bookingsByParticipant}
-                  onSuccess={async () => {
-                    if (selectedRetreat) {
-                      hydratedUrlKeyRef.current = buildUrlKey(
-                        selectedRetreat.id,
-                        null,
-                        null
-                      )
-                      router.push(newEventUrl(selectedRetreat.id))
-                    }
-                    resetToNewEvent()
-                    await refreshEvents(selectedRetreat)
+                  onSuccess={() => {
+                    router.push(newEventUrl(selectedRetreat.id))
                   }}
                   includedRows={includedRows}
                   eventId={eventId}
@@ -571,6 +444,7 @@ const ItineraryWizard = ({
                 activeEventId={eventId}
                 isOnParticipantsStep={stage === 'participants'}
                 onEditClick={handleEditClick}
+                onCancelEditClick={handleCancelEditClick}
                 onDeleteClick={handleDeleteClick}
               />
             </div>
@@ -579,28 +453,28 @@ const ItineraryWizard = ({
       </div>
 
       <AlertDialog
-        open={editTargetEvent !== null}
+        open={pendingDiscardAction !== null}
         onOpenChange={(open) => {
-          if (!open) setEditTargetEvent(null)
+          if (!open) setPendingDiscardAction(null)
         }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
             <AlertDialogDescription>
-              You have unsaved changes on this step. Editing a different event
-              now will lose them. Are you sure?
+              You have unsaved changes on this step.{' '}
+              {pendingDiscardAction?.type === 'edit'
+                ? 'Editing a different event now'
+                : 'Canceling now'}{' '}
+              will lose them. Are you sure?
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (editTargetEvent) confirmEdit(editTargetEvent)
-                setEditTargetEvent(null)
-              }}
-            >
-              Discard and edit
+            <AlertDialogAction onClick={confirmPendingDiscard}>
+              {pendingDiscardAction?.type === 'edit'
+                ? 'Discard and edit'
+                : 'Discard changes'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

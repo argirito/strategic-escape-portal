@@ -10,6 +10,10 @@ const ItinerariesPage = async () => {
       retreats={retreats}
       participants={participants}
       bookingsByParticipant={bookingsByParticipant}
+      initialStage="retreat"
+      initialRetreat={null}
+      initialEventId={null}
+      initialEvents={[]}
     />
   )
 }

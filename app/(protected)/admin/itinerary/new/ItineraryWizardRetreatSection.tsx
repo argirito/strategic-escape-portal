@@ -16,13 +16,10 @@ import { useRouter } from 'next/navigation'
 
 type ItineraryWizardRetreatSectionProps = {
   retreats: Retreat[]
-  onSelectedRetreat: (retreat: Retreat | null) => void
-  // Takes the retreat directly rather than reading it back from state:
-  // onSelectedRetreat and onAdvanceToEvent both fire inside the same
-  // synchronous handler below, so a parent reading its own "selected
-  // retreat" state from closure here would still see the stale value from
-  // before this click (React doesn't apply the update until the next
-  // render).
+  // Takes the retreat directly rather than the parent reading it back from
+  // its own state: the parent's "selected retreat" is resolved server-side
+  // from the URL after this navigates there, it has no local state of its
+  // own to stay in sync with.
   onAdvanceToEvent: (retreat: Retreat) => void
 }
 
@@ -34,7 +31,6 @@ const addOneDay = (isoDate: string) => {
 
 export const ItineraryWizardRetreatSection = ({
   retreats,
-  onSelectedRetreat,
   onAdvanceToEvent
 }: ItineraryWizardRetreatSectionProps) => {
   const router = useRouter()
@@ -42,7 +38,6 @@ export const ItineraryWizardRetreatSection = ({
   const [retreatFormState, retreatFormAction, isCreatingRetreat] =
     useCreateRetreatForm((retreat) => {
       router.refresh()
-      onSelectedRetreat(retreat)
       onAdvanceToEvent(retreat)
     })
 
@@ -71,10 +66,7 @@ export const ItineraryWizardRetreatSection = ({
                 type="button"
                 variant="outline"
                 className="justify-start"
-                onClick={() => {
-                  onSelectedRetreat(retreat)
-                  onAdvanceToEvent(retreat)
-                }}
+                onClick={() => onAdvanceToEvent(retreat)}
               >
                 <Calendar className="size-4" />
                 {retreat.name} ({retreat.startDate} to {retreat.endDate})
