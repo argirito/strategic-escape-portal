@@ -17,7 +17,13 @@ import { useRouter } from 'next/navigation'
 type ItineraryWizardRetreatSectionProps = {
   retreats: Retreat[]
   onSelectedRetreat: (retreat: Retreat | null) => void
-  onAdvanceToEvent: () => void
+  // Takes the retreat directly rather than reading it back from state:
+  // onSelectedRetreat and onAdvanceToEvent both fire inside the same
+  // synchronous handler below, so a parent reading its own "selected
+  // retreat" state from closure here would still see the stale value from
+  // before this click (React doesn't apply the update until the next
+  // render).
+  onAdvanceToEvent: (retreat: Retreat) => void
 }
 
 const addOneDay = (isoDate: string) => {
@@ -37,7 +43,7 @@ export const ItineraryWizardRetreatSection = ({
     useCreateRetreatForm((retreat) => {
       router.refresh()
       onSelectedRetreat(retreat)
-      onAdvanceToEvent()
+      onAdvanceToEvent(retreat)
     })
 
   const [startDate, setStartDate] = useState('')
@@ -67,7 +73,7 @@ export const ItineraryWizardRetreatSection = ({
                 className="justify-start"
                 onClick={() => {
                   onSelectedRetreat(retreat)
-                  onAdvanceToEvent()
+                  onAdvanceToEvent(retreat)
                 }}
               >
                 <Calendar className="size-4" />
