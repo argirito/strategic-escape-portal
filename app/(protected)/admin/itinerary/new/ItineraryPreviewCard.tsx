@@ -3,7 +3,6 @@
 import { CalendarDays, Pencil, Trash2 } from 'lucide-react'
 import { CardWrapper } from '@/components/card-wrapper/CardWrapper'
 import { Button } from '@/components/ui/button'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 import { ItineraryEvent, Retreat } from '../types'
 
@@ -47,10 +46,20 @@ export const ItineraryPreviewCard = ({
   onDeleteClick
 }: ItineraryPreviewCardProps) => {
   const days = getDaysInRange(retreat.startDate, retreat.endDate)
-  const unscheduledEvents = events.filter((event) => event.day === null)
-  const dayEvents = events.filter((event) => event.day === selectedDay)
 
-  const renderEvent = (event: ItineraryEvent, unscheduled: boolean) => {
+  // An event only shows here once it has a day AND at least one assigned
+  // participant. In the current data model these two are always true or
+  // false together (an event only gets a day once it has >= 1
+  // participants_events row, see getEventsForRetreat), both are still
+  // checked explicitly so the intent reads clearly on its own rather than
+  // relying on that relationship. A title-only event that never reached a
+  // successful participants-step save doesn't appear at all.
+  const scheduledEvents = events.filter(
+    (event) => event.day !== null && event.assignmentCount > 0
+  )
+  const dayEvents = scheduledEvents.filter((event) => event.day === selectedDay)
+
+  const renderEvent = (event: ItineraryEvent) => {
     const isActive = event.id === activeEventId
 
     return (
@@ -58,29 +67,14 @@ export const ItineraryPreviewCard = ({
         key={event.id}
         className={cn(
           'flex items-start justify-between gap-2 rounded-md border p-3',
-          unscheduled && 'border-brand-rose-700',
           isActive && 'bg-brand-rose-100'
         )}
       >
         <div className="min-w-0">
           <p className="truncate font-medium">{event.title}</p>
-          {unscheduled ? (
-            <p className="text-sm text-muted-foreground">
-              Sin fecha asignada · no se guardará en el itinerario hasta
-              completar el paso de participantes.
-            </p>
-          ) : (
-            <>
-              <p className="text-sm text-muted-foreground">
-                {event.startTime} - {event.endTime}
-              </p>
-              {event.assignmentCount === 0 && (
-                <p className="text-sm text-muted-foreground/70">
-                  No hay participantes
-                </p>
-              )}
-            </>
-          )}
+          <p className="text-sm text-muted-foreground">
+            {event.startTime} - {event.endTime}
+          </p>
           {isActive && isOnParticipantsStep && (
             <p className="text-xs text-muted-foreground">
               Añadiendo participantes
@@ -121,30 +115,32 @@ export const ItineraryPreviewCard = ({
   return (
     <CardWrapper
       title={
-        <span className="flex items-center gap-2">
-          <CalendarDays className="size-4" />
-          {retreat.name} ({retreat.startDate} to {retreat.endDate})
+        <span className="flex flex-col  gap-2">
+          <div className="flex items-center gap-2 text-xl">
+            <CalendarDays className="size-4" />
+            {retreat.name}
+          </div>
+          <div className="text-medium">
+            ({retreat.startDate} to {retreat.endDate})
+          </div>
         </span>
       }
     >
       <div className="flex flex-col gap-4">
-        {unscheduledEvents.length > 0 && (
-          <div className="flex flex-col gap-2">
-            {unscheduledEvents.map((event) => renderEvent(event, true))}
-          </div>
-        )}
-
-        <Tabs value={selectedDay} onValueChange={onSelectDay}>
-          <div className="overflow-x-auto">
-            <TabsList>
-              {days.map((day) => (
-                <TabsTrigger key={day} value={day}>
-                  {day.slice(5)}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
-        </Tabs>
+        <div className="grid grid-cols-5 gap-2 bg-brand-slate-100 p-3 rounded-lg">
+          <div className="text-base font-medium col-span-5 pl-1">Days</div>
+          {days.map((day) => (
+            <Button
+              key={day}
+              onClick={() => {
+                onSelectDay(day)
+              }}
+              variant={`${selectedDay === day ? 'default' : 'outline'}`}
+            >
+              {day.slice(5)}
+            </Button>
+          ))}
+        </div>
 
         <div className="flex flex-col gap-2">
           {dayEvents.length === 0 ? (
@@ -152,7 +148,7 @@ export const ItineraryPreviewCard = ({
               No events on this day.
             </p>
           ) : (
-            dayEvents.map((event) => renderEvent(event, false))
+            dayEvents.map((event) => renderEvent(event))
           )}
         </div>
       </div>
