@@ -345,6 +345,70 @@ export const getEventsForRetreat = async (
   return { status: 'success', events: Array.from(eventsById.values()) }
 }
 
+type GetEventByIdState =
+  | { status: 'success'; event: ItineraryEvent }
+  | { status: 'error'; message: string }
+
+// Deliberately not sharing the grouping logic with getEventsForRetreat
+// (duplicated below instead): the handoff for this fallback path explicitly
+// asked not to touch getEventsForRetreat's own logic unless strictly
+// necessary, and this stays a self-contained read, scoped to one event.
+export const getEventById = async (
+  eventId: string
+): Promise<GetEventByIdState> => {
+  const session = await auth()
+  if (!session?.user || session.user.role !== 'admin') {
+    return { status: 'error', message: 'Not authorized.' }
+  }
+
+  const rows = await db
+    .select({
+      eventId: events.id,
+      title: events.title,
+      description: events.description,
+      imageUrl: events.imageUrl,
+      isGroupEvent: events.isGroupEvent,
+      start: participantsEvents.startDatetime,
+      end: participantsEvents.endDatetime
+    })
+    .from(events)
+    .leftJoin(participantsEvents, eq(participantsEvents.eventId, events.id))
+    .where(eq(events.id, eventId))
+
+  if (rows.length === 0) {
+    return { status: 'error', message: 'Event not found.' }
+  }
+
+  const event: ItineraryEvent = {
+    id: rows[0].eventId,
+    title: rows[0].title,
+    description: rows[0].description,
+    imageUrl: rows[0].imageUrl,
+    isGroupEvent: rows[0].isGroupEvent,
+    assignmentCount: 0,
+    day: null,
+    startTime: null,
+    endTime: null
+  }
+
+  for (const row of rows) {
+    if (row.start && row.end) {
+      event.assignmentCount += 1
+      event.day = row.start.slice(0, 10)
+      const startTime = row.start.slice(11, 16)
+      const endTime = row.end.slice(11, 16)
+      event.startTime =
+        !event.startTime || startTime < event.startTime
+          ? startTime
+          : event.startTime
+      event.endTime =
+        !event.endTime || endTime > event.endTime ? endTime : event.endTime
+    }
+  }
+
+  return { status: 'success', event }
+}
+
 type GetEventAssignmentsState =
   | { status: 'success'; assignments: EventAssignment[] }
   | { status: 'error'; message: string }
