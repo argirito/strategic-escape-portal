@@ -1,8 +1,13 @@
 'use client'
 
-import { CalendarDays, Pencil, Trash2 } from 'lucide-react'
+import { CalendarDays, Pencil, Trash2, X } from 'lucide-react'
 import { CardWrapper } from '@/components/card-wrapper/CardWrapper'
 import { Button } from '@/components/ui/button'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger
+} from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { ItineraryEvent, Retreat } from '../types'
 
@@ -32,6 +37,10 @@ type ItineraryPreviewCardProps = {
   // Optional on purpose: a future read-only, participant-facing reuse of
   // this card renders it without these, so it never touches admin actions.
   onEditClick?: (event: ItineraryEvent) => void
+  // Shown instead of onEditClick's pencil for whichever card is currently
+  // being edited, editing something that's already open for editing isn't
+  // a meaningful action, canceling it is.
+  onCancelEditClick?: () => void
   onDeleteClick?: (event: ItineraryEvent) => void
 }
 
@@ -43,6 +52,7 @@ export const ItineraryPreviewCard = ({
   activeEventId,
   isOnParticipantsStep,
   onEditClick,
+  onCancelEditClick,
   onDeleteClick
 }: ItineraryPreviewCardProps) => {
   const days = getDaysInRange(retreat.startDate, retreat.endDate)
@@ -82,18 +92,35 @@ export const ItineraryPreviewCard = ({
           )}
         </div>
 
-        {(onEditClick || onDeleteClick) && (
+        {(onEditClick || onCancelEditClick || onDeleteClick) && (
           <div className="flex shrink-0 gap-1">
-            {onEditClick && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Edit ${event.title}`}
-                onClick={() => onEditClick(event)}
-              >
-                <Pencil className="size-4" />
-              </Button>
+            {isActive && onCancelEditClick ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Cancel editing ${event.title}`}
+                    onClick={onCancelEditClick}
+                  >
+                    <X className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Cancel editing</TooltipContent>
+              </Tooltip>
+            ) : (
+              onEditClick && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Edit ${event.title}`}
+                  onClick={() => onEditClick(event)}
+                >
+                  <Pencil className="size-4" />
+                </Button>
+              )
             )}
             {onDeleteClick && (
               <Button
@@ -127,7 +154,7 @@ export const ItineraryPreviewCard = ({
       }
     >
       <div className="flex flex-col gap-4">
-        <div className="grid grid-cols-5 gap-2 bg-brand-slate-100 p-3 rounded-lg">
+        <div className="grid grid-cols-5 gap-2 bg-slate-200 p-3 rounded-lg">
           <div className="text-base font-medium col-span-5 pl-1">Days</div>
           {days.map((day) => (
             <Button
