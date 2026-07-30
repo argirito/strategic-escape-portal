@@ -1,7 +1,10 @@
 import { auth, signOut } from '@/auth'
+import { getParticipantItinerary } from './actions'
+import ParticipantItineraryCard from './ParticipantItineraryCard'
 
 const ParticipantPage = async () => {
   const session = await auth()
+  const itinerary = await getParticipantItinerary()
 
   return (
     <main>
@@ -15,6 +18,15 @@ const ParticipantPage = async () => {
       >
         <button type="submit">Sign out</button>
       </form>
+
+      {itinerary.status === 'success' ? (
+        <ParticipantItineraryCard
+          retreat={itinerary.retreat}
+          events={itinerary.events}
+        />
+      ) : (
+        <p>Your itinerary isn&apos;t available yet.</p>
+      )}
     </main>
   )
 }
