@@ -2,7 +2,7 @@
 
 import { SetStateAction } from 'react'
 import { toast } from 'sonner'
-import { Save, TriangleAlert, Users } from 'lucide-react'
+import { Info, Save, TriangleAlert, Users } from 'lucide-react'
 import { CardWrapper } from '@/components/card-wrapper/CardWrapper'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -22,6 +22,11 @@ import { useSaveParticipantAssignments } from './hooks/useSaveParticipantAssignm
 import { Booking, Participant, ParticipantRow, Retreat } from '../types'
 import { useCheckConflicts } from './hooks/useCheckConflicts'
 import { cn } from '@/lib/utils'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger
+} from '@/components/ui/tooltip'
 
 type ItineraryWizardParticipantSectionProps = {
   isGroupEvent: boolean
@@ -228,7 +233,7 @@ export const ItineraryWizardParticipantSection = ({
                     </>
                   )}
                   {hasConflicts && (
-                    <TableHead className="min-w-[16rem]">Conflict</TableHead>
+                    <TableHead className="text-center">Conflict</TableHead>
                   )}
                 </TableRow>
               </TableHeader>
@@ -283,16 +288,22 @@ export const ItineraryWizardParticipantSection = ({
                         </>
                       )}
                       {hasConflicts && (
-                        <TableCell className="min-w-[16rem] whitespace-normal align-top">
+                        <TableCell className="text-center">
                           {!row.excluded && conflicts[row.participantId] && (
-                            <Badge
-                              variant="destructive"
-                              role="alert"
-                              className="items-start gap-1 whitespace-normal text-left"
-                            >
-                              <TriangleAlert className="size-3 shrink-0 mt-0.5" />
-                              {conflicts[row.participantId]}
-                            </Badge>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <span
+                                  role="alert"
+                                  tabIndex={0}
+                                  className="inline-flex cursor-help text-destructive"
+                                >
+                                  <Info className="size-4" />
+                                </span>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                {conflicts[row.participantId]}
+                              </TooltipContent>
+                            </Tooltip>
                           )}
                         </TableCell>
                       )}
