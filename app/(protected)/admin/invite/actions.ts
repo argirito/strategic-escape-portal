@@ -2,7 +2,7 @@
 
 import { eq } from 'drizzle-orm'
 import { db } from '@/db'
-import { users } from '@/db/schema'
+import { participantProfiles, retreats, users } from '@/db/schema'
 import { auth, signIn } from '@/auth'
 import { EMAIL_REGEX } from '@/lib/email'
 
@@ -11,8 +11,13 @@ type InviteState = {
   message: string
 }
 
+// TBC with the business owners, 14 is a placeholder until the real number
+// is confirmed.
+const ACCESS_EXPIRY_DAYS = 14
+
 export const inviteParticipant = async (
-  email: string
+  email: string,
+  retreatId: string
 ): Promise<InviteState> => {
   const session = await auth()
 
@@ -29,8 +34,18 @@ export const inviteParticipant = async (
     return { status: 'error', message: 'Please enter a valid email address.' }
   }
 
+  const [retreat] = await db
+    .select({ endDate: retreats.endDate })
+    .from(retreats)
+    .where(eq(retreats.id, retreatId))
+    .limit(1)
+
+  if (!retreat) {
+    return { status: 'error', message: 'Please select a retreat.' }
+  }
+
   const [existing] = await db
-    .select({ role: users.role })
+    .select({ id: users.id, role: users.role })
     .from(users)
     .where(eq(users.email, trimmedEmail))
     .limit(1)
@@ -44,8 +59,28 @@ export const inviteParticipant = async (
   }
 
   if (!existing) {
-    await db.insert(users).values({ email: trimmedEmail, role: 'participant' })
+    const [newUser] = await db
+      .insert(users)
+      .values({ email: trimmedEmail, role: 'participant' })
+      .returning({ id: users.id })
+
+    // access_expires_at is a calendar-date-driven cutoff, not tied to the
+    // participant's own timezone, anchored the same UTC-explicit way as the
+    // rest of this feature's date arithmetic (see getDaysInRange in
+    // ItineraryPreviewCard.tsx), rather than the implicit-local addOneDay
+    // helper elsewhere in the itinerary code.
+    const accessExpiresAt = new Date(`${retreat.endDate}T00:00:00Z`)
+    accessExpiresAt.setUTCDate(accessExpiresAt.getUTCDate() + ACCESS_EXPIRY_DAYS)
+
+    await db.insert(participantProfiles).values({
+      userId: newUser.id,
+      retreatId,
+      accessExpiresAt
+    })
   }
+  // Resending to an existing participant never touches their retreatId or
+  // accessExpiresAt, reassignment isn't supported here (a separate future
+  // spec, see the plan for this feature).
 
   // Same mechanism as app/login/actions.ts. On an unknown email this would
   // be a no-op via the signIn callback in auth.ts, but that can't happen
