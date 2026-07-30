@@ -121,7 +121,7 @@ export const ItineraryWizardParticipantSection = ({
   return (
     <CardWrapper
       title="Assign participants"
-      description={`Retreat: ${selectedRetreat.name} (${selectedRetreat.startDate} to ${selectedRetreat.endDate}) · Event: ${eventTitle}`}
+      description={`Event: ${eventTitle}`}
       footer={
         <div className="flex flex-col gap-2 w-full">
           <Button
