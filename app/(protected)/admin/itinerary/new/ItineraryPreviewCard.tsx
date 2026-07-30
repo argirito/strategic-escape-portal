@@ -81,15 +81,12 @@ export const ItineraryPreviewCard = ({
         )}
       >
         <div className="min-w-0">
-          <p className="truncate font-medium">{event.title}</p>
+          <p className="truncate font-medium">
+            {event.title} {event.isGroupEvent ? '(Group event)' : ''}{' '}
+          </p>
           <p className="text-sm text-muted-foreground">
             {event.startTime} - {event.endTime}
           </p>
-          {isActive && isOnParticipantsStep && (
-            <p className="text-xs text-muted-foreground">
-              Añadiendo participantes
-            </p>
-          )}
         </div>
 
         {(onEditClick || onCancelEditClick || onDeleteClick) && (
