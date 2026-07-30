@@ -21,6 +21,7 @@ type UseCheckConflicts = {
   bookingsByParticipant: Record<string, Booking[]>
   groupStart: string
   groupEnd: string
+  currentEventId: string | null
 }
 
 export const useCheckConflicts = ({
@@ -30,7 +31,8 @@ export const useCheckConflicts = ({
   participants,
   bookingsByParticipant,
   groupStart,
-  groupEnd
+  groupEnd,
+  currentEventId
 }: UseCheckConflicts) => {
   const conflicts = useMemo(() => {
     const result: Record<string, string> = {}
@@ -39,15 +41,18 @@ export const useCheckConflicts = ({
     // Existing-bookings check (check A), shared by both modes: does this
     // participant already have a booking that day overlapping the given
     // range? Group mode uses this alone, individual mode uses it alongside
-    // check B below.
+    // check B below. A booking belonging to the event currently being
+    // edited is excluded, its own prior assignment isn't a conflict against
+    // the replacement being prepared for it (mirrors the same exclusion in
+    // saveParticipantAssignments's server-side check).
     const findExistingConflict = (
       participantId: string,
       start: number,
       end: number
     ) => {
-      const existingForDay = (
-        bookingsByParticipant[participantId] ?? []
-      ).filter((booking) => booking.start.slice(0, 10) === date)
+      const existingForDay = (bookingsByParticipant[participantId] ?? [])
+        .filter((booking) => booking.eventId !== currentEventId)
+        .filter((booking) => booking.start.slice(0, 10) === date)
 
       return existingForDay.find((booking) =>
         rangesOverlap(
@@ -130,7 +135,8 @@ export const useCheckConflicts = ({
     bookingsByParticipant,
     participants,
     groupStart,
-    groupEnd
+    groupEnd,
+    currentEventId
   ])
 
   return { conflicts }

@@ -50,7 +50,7 @@ export const ItineraryWizardEventSection = ({
             Event details
           </span>
         }
-        description={`Retreat: ${selectedRetreat.name} (${selectedRetreat.startDate} to ${selectedRetreat.endDate})`}
+        // description={`Retreat: ${selectedRetreat.name} (${selectedRetreat.startDate} to ${selectedRetreat.endDate})`}
         footer={
           <div className="flex flex-col gap-2 w-full">
             <Button

@@ -46,6 +46,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       from: process.env.AUTH_RESEND_FROM,
       maxAge: 60 * 60 * 24,
       async sendVerificationRequest({ identifier: email, url, provider }) {
+        if (process.env.NODE_ENV !== 'production') {
+          console.log(`🔑 Magic link para ${email}: ${url}`)
+          return // no llama a Resend en dev
+        }
+
         // Link to an explicit confirmation page instead of the real Auth.js
         // callback URL directly. Automated email scanners can pre-visit a
         // raw link and burn the single-use token before the human clicks

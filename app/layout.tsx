@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Archivo, Libre_Baskerville, Open_Sans } from 'next/font/google'
 import { Toaster } from '@/components/ui/sonner'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import './globals.css'
 
 const libreBaskerville = Libre_Baskerville({
@@ -37,8 +38,10 @@ export default function RootLayout({
       className={`${libreBaskerville.variable} ${openSans.variable} ${archivo.variable}`}
     >
       <body className="min-h-full flex flex-col">
-        {children}
-        <Toaster />
+        <TooltipProvider>
+          {children}
+          <Toaster />
+        </TooltipProvider>
       </body>
     </html>
   )

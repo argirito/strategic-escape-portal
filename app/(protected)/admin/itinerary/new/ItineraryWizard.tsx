@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 import {
@@ -15,7 +16,16 @@ import {
   AlertDialogTrigger
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { Booking, Participant, ParticipantRow, Retreat, Stage } from '../types'
+import {
+  Booking,
+  ItineraryEvent,
+  Participant,
+  ParticipantRow,
+  Retreat,
+  Stage
+} from '../types'
+import { deleteEvent, getEventAssignments } from './actions'
+import { ItineraryPreviewCard } from './ItineraryPreviewCard'
 import { ItineraryWizardEventSection } from './ItineraryWizardEventSection'
 import { ItineraryWizardParticipantSection } from './ItineraryWizardParticipantSection'
 import { ItineraryWizardRetreatSection } from './ItineraryWizardRetreatSection'
@@ -29,27 +39,105 @@ const resetParticipantRows = (participants: Participant[]) =>
     endTime: ''
   }))
 
+type EventFieldsSnapshot = {
+  title: string
+  description: string
+  imageUrl: string
+}
+
+type ParticipantFieldsSnapshot = {
+  isGroupEvent: boolean
+  date: string
+  groupStart: string
+  groupEnd: string
+  rows: ParticipantRow[]
+}
+
+const blankParticipantFields = (participants: Participant[]) => ({
+  isGroupEvent: false,
+  date: '',
+  groupStart: '',
+  groupEnd: '',
+  rows: resetParticipantRows(participants)
+})
+
+// Route helpers, one place for the URL shape so every navigation point
+// agrees on it.
+const ITINERARIES_URL = '/admin/itinerary/itineraries'
+const newEventUrl = (retreatId: string) =>
+  `${ITINERARIES_URL}/${retreatId}/events/new`
+const eventEditUrl = (
+  retreatId: string,
+  eventId: string,
+  step: 'details' | 'assign'
+) => `${ITINERARIES_URL}/${retreatId}/events/${eventId}/edit?step=${step}`
+
+// A pending confirmation for the "discard unsaved changes?" dialog, shared by
+// two triggers: clicking edit on a different event, and clicking cancel on
+// the one currently being edited. Both need the same confirmation, just a
+// different destination once confirmed.
+type PendingDiscardAction =
+  | { type: 'edit'; event: ItineraryEvent }
+  | { type: 'cancel' }
+
 const ItineraryWizard = ({
   retreats,
   participants,
-  bookingsByParticipant
+  bookingsByParticipant,
+  initialStage,
+  initialRetreat,
+  initialEventId,
+  initialEvents
 }: {
   retreats: Retreat[]
   participants: Participant[]
   bookingsByParticipant: Record<string, Booking[]>
+  initialStage: Stage
+  initialRetreat: Retreat | null
+  initialEventId: string | null
+  initialEvents: ItineraryEvent[]
 }) => {
-  const [stage, setStage] = useState<Stage>('retreat')
-  const [selectedRetreat, setSelectedRetreat] = useState<Retreat | null>(null)
-  const [eventId, setEventId] = useState<string | null>(null)
+  const router = useRouter()
 
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
-  const [imageUrl, setImageUrl] = useState('')
+  // stage / selectedRetreat / eventId are resolved server-side from the URL
+  // (see the three page.tsx files under itinerary/itineraries/) and never
+  // change within a single mount: every wizard-step transition in this app
+  // navigates to a different route, which always remounts this component
+  // fresh with new initial* props. There is no in-place "switch step"
+  // interaction left to model as client state for these three.
+  const stage = initialStage
+  const selectedRetreat = initialRetreat
+  const eventId = initialEventId
 
-  const [isGroupEvent, setIsGroupEvent] = useState(false)
-  const [date, setDate] = useState('')
-  const [groupStart, setGroupStart] = useState('')
-  const [groupEnd, setGroupEnd] = useState('')
+  const editingEvent = eventId
+    ? (initialEvents.find((event) => event.id === eventId) ?? null)
+    : null
+  const editingEventScheduled = Boolean(
+    editingEvent?.day && editingEvent.assignmentCount > 0
+  )
+
+  const [title, setTitle] = useState(editingEvent?.title ?? '')
+  const [description, setDescription] = useState(
+    editingEvent?.description ?? ''
+  )
+  const [imageUrl, setImageUrl] = useState(editingEvent?.imageUrl ?? '')
+
+  const [isGroupEvent, setIsGroupEvent] = useState(
+    editingEvent?.isGroupEvent ?? false
+  )
+  const [date, setDate] = useState(
+    editingEventScheduled ? (editingEvent?.day ?? '') : ''
+  )
+  const [groupStart, setGroupStart] = useState(
+    editingEventScheduled && editingEvent?.isGroupEvent
+      ? (editingEvent.startTime ?? '')
+      : ''
+  )
+  const [groupEnd, setGroupEnd] = useState(
+    editingEventScheduled && editingEvent?.isGroupEvent
+      ? (editingEvent.endTime ?? '')
+      : ''
+  )
 
   const [rows, setRows] = useState<ParticipantRow[]>(() =>
     resetParticipantRows(participants)
@@ -57,15 +145,184 @@ const ItineraryWizard = ({
 
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
+  // Baselines for the "unsaved data" check on edit-click/cancel-click: the
+  // state a form was loaded with, blank for a new event, the event's real
+  // values for edit mode. Rows start blank here even for a scheduled event
+  // being edited, matching the rows state above, they're filled in together
+  // by the assignment-preload effect below, once that resolves, so there's
+  // no false "unsaved changes" flash while it's still loading.
+  const [baselineEventFields] = useState<EventFieldsSnapshot>({
+    title: editingEvent?.title ?? '',
+    description: editingEvent?.description ?? '',
+    imageUrl: editingEvent?.imageUrl ?? ''
+  })
+  const [baselineParticipantFields, setBaselineParticipantFields] =
+    useState<ParticipantFieldsSnapshot>(() => blankParticipantFields(participants))
+
+  const [events, setEvents] = useState<ItineraryEvent[]>(initialEvents)
+  const [selectedDay, setSelectedDay] = useState(
+    editingEventScheduled
+      ? (editingEvent?.day ?? '')
+      : (selectedRetreat?.startDate ?? '')
+  )
+  const [pendingDiscardAction, setPendingDiscardAction] =
+    useState<PendingDiscardAction | null>(null)
+  const [deleteTargetEvent, setDeleteTargetEvent] =
+    useState<ItineraryEvent | null>(null)
+
   const includedRows = rows.filter((row) => !row.excluded)
+
+  const hasUnsavedEventChanges =
+    title !== baselineEventFields.title ||
+    description !== baselineEventFields.description ||
+    imageUrl !== baselineEventFields.imageUrl
+
+  const hasUnsavedParticipantChanges =
+    isGroupEvent !== baselineParticipantFields.isGroupEvent ||
+    date !== baselineParticipantFields.date ||
+    groupStart !== baselineParticipantFields.groupStart ||
+    groupEnd !== baselineParticipantFields.groupEnd ||
+    JSON.stringify(rows) !== JSON.stringify(baselineParticipantFields.rows)
+
+  const hasUnsavedChanges =
+    stage === 'event'
+      ? hasUnsavedEventChanges
+      : stage === 'participants'
+        ? hasUnsavedParticipantChanges
+        : false
+
+  // Preloads the per-participant assignment rows for a scheduled event being
+  // edited. This is the one piece of edit-mode data that genuinely can't be
+  // resolved server-side without duplicating the row-building logic there,
+  // everything else (title/description/isGroupEvent/day/time range) already
+  // comes from initialEvents. Depends only on eventId, a prop that's fixed
+  // for the lifetime of this mount, so this runs exactly once, no ref-based
+  // bookkeeping needed to avoid re-processing.
+  useEffect(() => {
+    if (!eventId || !editingEventScheduled || !editingEvent) return
+
+    let cancelled = false
+
+    getEventAssignments(eventId).then((result) => {
+      if (cancelled || result.status !== 'success') return
+
+      const assignmentByParticipant = new Map(
+        result.assignments.map((assignment) => [
+          assignment.participantId,
+          assignment
+        ])
+      )
+
+      const preloadedRows: ParticipantRow[] = participants.map(
+        (participant) => {
+          const assignment = assignmentByParticipant.get(participant.id)
+          return assignment
+            ? {
+                participantId: participant.id,
+                excluded: false,
+                startTime: assignment.startTime,
+                endTime: assignment.endTime
+              }
+            : {
+                participantId: participant.id,
+                excluded: true,
+                startTime: '',
+                endTime: ''
+              }
+        }
+      )
+
+      setRows(preloadedRows)
+      setBaselineParticipantFields({
+        isGroupEvent: editingEvent.isGroupEvent,
+        date: editingEvent.day ?? '',
+        groupStart: editingEvent.isGroupEvent
+          ? (editingEvent.startTime ?? '')
+          : '',
+        groupEnd: editingEvent.isGroupEvent
+          ? (editingEvent.endTime ?? '')
+          : '',
+        rows: preloadedRows
+      })
+    })
+
+    return () => {
+      cancelled = true
+    }
+    // eventId alone identifies this mount's target event, the other values
+    // this closes over come from props/participants that are stable for the
+    // same reason.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eventId])
+
+  const confirmEdit = (event: ItineraryEvent) => {
+    if (!selectedRetreat) return
+    router.push(eventEditUrl(selectedRetreat.id, event.id, 'details'))
+  }
+
+  const handleEditClick = (event: ItineraryEvent) => {
+    if (hasUnsavedChanges) {
+      setPendingDiscardAction({ type: 'edit', event })
+      return
+    }
+    confirmEdit(event)
+  }
+
+  const handleCancelEditClick = () => {
+    if (!selectedRetreat) return
+    if (hasUnsavedChanges) {
+      setPendingDiscardAction({ type: 'cancel' })
+      return
+    }
+    router.push(newEventUrl(selectedRetreat.id))
+  }
+
+  const confirmPendingDiscard = () => {
+    if (!pendingDiscardAction) return
+    if (pendingDiscardAction.type === 'edit') {
+      confirmEdit(pendingDiscardAction.event)
+    } else if (selectedRetreat) {
+      router.push(newEventUrl(selectedRetreat.id))
+    }
+    setPendingDiscardAction(null)
+  }
+
+  const handleDeleteClick = (event: ItineraryEvent) => {
+    setDeleteTargetEvent(event)
+  }
+
+  const confirmDelete = async () => {
+    if (!deleteTargetEvent) return
+
+    const target = deleteTargetEvent
+    setDeleteTargetEvent(null)
+
+    const result = await deleteEvent(target.id)
+    if (result.status !== 'success') return
+
+    if (target.id === eventId) {
+      // The event being edited was just deleted from under it, the whole
+      // form is stale, navigate back to a blank new-event state (a fresh
+      // mount, correct data by construction) rather than trying to reset
+      // this instance's own fields in place.
+      if (selectedRetreat) router.push(newEventUrl(selectedRetreat.id))
+      return
+    }
+
+    // Deleting a different event than the one being edited doesn't
+    // navigate, this instance stays mounted, update its events list in
+    // place, the exact change is already known, no need to re-fetch it.
+    setEvents((prev) => prev.filter((event) => event.id !== target.id))
+  }
 
   const handleBack = () => {
     if (stage === 'event') {
-      setStage('retreat')
+      router.push(ITINERARIES_URL)
       return
     }
     if (stage === 'participants') {
-      setStage('event')
+      if (!selectedRetreat || !eventId) return
+      router.push(eventEditUrl(selectedRetreat.id, eventId, 'details'))
       return
     }
   }
@@ -73,10 +330,9 @@ const ItineraryWizard = ({
   return (
     <main className="min-h-screen bg-brand-rose-300 px-4 py-12">
       <div
-        // className="mx-auto flex max-w-xl flex-col gap-8"
         className={cn(
           'mx-auto flex flex-col gap-8',
-          stage === 'participants' ? 'max-w-3xl' : 'max-w-xl'
+          stage === 'retreat' ? 'max-w-xl' : 'max-w-6xl'
         )}
       >
         <div className="flex items-center justify-between">
@@ -122,63 +378,129 @@ const ItineraryWizard = ({
         {stage === 'retreat' && (
           <ItineraryWizardRetreatSection
             retreats={retreats}
-            onSelectedRetreat={setSelectedRetreat}
-            onAdvanceToEvent={() => setStage('event')}
+            onAdvanceToEvent={(retreat) =>
+              router.push(newEventUrl(retreat.id))
+            }
           />
         )}
 
-        {stage === 'event' && selectedRetreat && (
-          <ItineraryWizardEventSection
-            title={title}
-            setTitle={setTitle}
-            description={description}
-            setDescription={setDescription}
-            imageUrl={imageUrl}
-            setImageUrl={setImageUrl}
-            eventId={eventId}
-            selectedRetreat={selectedRetreat}
-            successMessage={successMessage}
-            setSuccessMessage={setSuccessMessage}
-            onEventCreated={(id) => {
-              setEventId(id)
-              setStage('participants')
-            }}
-          />
-        )}
+        {stage !== 'retreat' && selectedRetreat && (
+          <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
+            <div
+              className={cn(
+                'flex-1',
+                stage === 'participants' ? 'lg:max-w-3xl' : 'lg:max-w-xl'
+              )}
+            >
+              {stage === 'event' && (
+                <ItineraryWizardEventSection
+                  title={title}
+                  setTitle={setTitle}
+                  description={description}
+                  setDescription={setDescription}
+                  imageUrl={imageUrl}
+                  setImageUrl={setImageUrl}
+                  eventId={eventId}
+                  selectedRetreat={selectedRetreat}
+                  successMessage={successMessage}
+                  setSuccessMessage={setSuccessMessage}
+                  onEventCreated={(id) => {
+                    router.push(eventEditUrl(selectedRetreat.id, id, 'assign'))
+                  }}
+                />
+              )}
 
-        {stage === 'participants' && selectedRetreat && (
-          <ItineraryWizardParticipantSection
-            isGroupEvent={isGroupEvent}
-            setIsGroupEvent={setIsGroupEvent}
-            selectedRetreat={selectedRetreat}
-            eventTitle={title}
-            date={date}
-            setDate={setDate}
-            groupStart={groupStart}
-            setGroupStart={setGroupStart}
-            groupEnd={groupEnd}
-            setGroupEnd={setGroupEnd}
-            rows={rows}
-            setRows={setRows}
-            participants={participants}
-            bookingsByParticipant={bookingsByParticipant}
-            onSuccess={() => {
-              setStage('event')
-              setEventId(null)
-              setTitle('')
-              setDescription('')
-              setImageUrl('')
-              setIsGroupEvent(false)
-              setDate('')
-              setGroupStart('')
-              setGroupEnd('')
-              setRows(resetParticipantRows(participants))
-            }}
-            includedRows={includedRows}
-            eventId={eventId}
-          />
+              {stage === 'participants' && (
+                <ItineraryWizardParticipantSection
+                  isGroupEvent={isGroupEvent}
+                  setIsGroupEvent={setIsGroupEvent}
+                  selectedRetreat={selectedRetreat}
+                  eventTitle={title}
+                  date={date}
+                  setDate={setDate}
+                  groupStart={groupStart}
+                  setGroupStart={setGroupStart}
+                  groupEnd={groupEnd}
+                  setGroupEnd={setGroupEnd}
+                  rows={rows}
+                  setRows={setRows}
+                  participants={participants}
+                  bookingsByParticipant={bookingsByParticipant}
+                  onSuccess={() => {
+                    router.push(newEventUrl(selectedRetreat.id))
+                  }}
+                  includedRows={includedRows}
+                  eventId={eventId}
+                />
+              )}
+            </div>
+
+            <div className="w-full lg:w-96 lg:shrink-0">
+              <ItineraryPreviewCard
+                retreat={selectedRetreat}
+                events={events}
+                selectedDay={selectedDay}
+                onSelectDay={setSelectedDay}
+                activeEventId={eventId}
+                isOnParticipantsStep={stage === 'participants'}
+                onEditClick={handleEditClick}
+                onCancelEditClick={handleCancelEditClick}
+                onDeleteClick={handleDeleteClick}
+              />
+            </div>
+          </div>
         )}
       </div>
+
+      <AlertDialog
+        open={pendingDiscardAction !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDiscardAction(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
+            <AlertDialogDescription>
+              You have unsaved changes on this step.{' '}
+              {pendingDiscardAction?.type === 'edit'
+                ? 'Editing a different event now'
+                : 'Canceling now'}{' '}
+              will lose them. Are you sure?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmPendingDiscard}>
+              {pendingDiscardAction?.type === 'edit'
+                ? 'Discard and edit'
+                : 'Discard changes'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={deleteTargetEvent !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTargetEvent(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this event?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete &quot;{deleteTargetEvent?.title}
+              &quot; and any participants assigned to it. This action cannot be
+              undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDelete}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </main>
   )
 }
