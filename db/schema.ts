@@ -87,8 +87,17 @@ export const participantProfiles = pgTable('participant_profiles', {
     .notNull()
     .unique()
     .references(() => users.id, { onDelete: 'cascade' }),
-  // Null until a future spec (retreat data model) computes the real value.
-  // While null, requirement 6's access-expiry check never fires.
+  // Set at invite time (see admin/invite/actions.ts). Nullable: a participant
+  // isn't assigned to a retreat until an admin invites them with one chosen,
+  // and reassignment isn't supported yet (a separate future spec). ON DELETE
+  // SET NULL rather than cascade, deleting a retreat shouldn't delete the
+  // participant account tied to it.
+  retreatId: text('retreat_id').references(() => retreats.id, {
+    onDelete: 'set null'
+  }),
+  // Set alongside retreatId at invite time, retreat.endDate + a fixed number
+  // of days (see ACCESS_EXPIRY_DAYS in admin/invite/actions.ts). Null until
+  // then, while null, requirement 6's access-expiry check never fires.
   accessExpiresAt: timestamp('access_expires_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()

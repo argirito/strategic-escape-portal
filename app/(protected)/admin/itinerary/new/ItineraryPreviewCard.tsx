@@ -10,22 +10,7 @@ import {
 } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { ItineraryEvent, Retreat } from '../types'
-
-// UTC-anchored on purpose, unlike the existing addOneDay helper in
-// ItineraryWizardRetreatSection.tsx, so day arithmetic can't shift by one
-// depending on the server's local timezone.
-const getDaysInRange = (startDate: string, endDate: string): string[] => {
-  const days: string[] = []
-  let current = new Date(`${startDate}T00:00:00Z`)
-  const end = new Date(`${endDate}T00:00:00Z`)
-
-  while (current <= end) {
-    days.push(current.toISOString().slice(0, 10))
-    current = new Date(current.getTime() + 24 * 60 * 60 * 1000)
-  }
-
-  return days
-}
+import { RetreatDayTabs } from './RetreatDayTabs'
 
 type ItineraryPreviewCardProps = {
   retreat: Retreat
@@ -55,8 +40,6 @@ export const ItineraryPreviewCard = ({
   onCancelEditClick,
   onDeleteClick
 }: ItineraryPreviewCardProps) => {
-  const days = getDaysInRange(retreat.startDate, retreat.endDate)
-
   // An event only shows here once it has a day AND at least one assigned
   // participant. In the current data model these two are always true or
   // false together (an event only gets a day once it has >= 1
@@ -151,20 +134,11 @@ export const ItineraryPreviewCard = ({
       }
     >
       <div className="flex flex-col gap-4">
-        <div className="grid grid-cols-5 gap-2 bg-slate-200 p-3 rounded-lg">
-          <div className="text-base font-medium col-span-5 pl-1">Days</div>
-          {days.map((day) => (
-            <Button
-              key={day}
-              onClick={() => {
-                onSelectDay(day)
-              }}
-              variant={`${selectedDay === day ? 'default' : 'outline'}`}
-            >
-              {day.slice(5)}
-            </Button>
-          ))}
-        </div>
+        <RetreatDayTabs
+          retreat={retreat}
+          selectedDay={selectedDay}
+          onSelectDay={onSelectDay}
+        />
 
         <div className="flex flex-col gap-2">
           {dayEvents.length === 0 ? (

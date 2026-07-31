@@ -1,0 +1,2 @@
+ALTER TABLE "participant_profiles" ADD COLUMN "retreat_id" text;--> statement-breakpoint
+ALTER TABLE "participant_profiles" ADD CONSTRAINT "participant_profiles_retreat_id_retreats_id_fk" FOREIGN KEY ("retreat_id") REFERENCES "public"."retreats"("id") ON DELETE set null ON UPDATE no action;
