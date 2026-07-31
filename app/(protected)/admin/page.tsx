@@ -1,10 +1,23 @@
+import { Info } from 'lucide-react'
 import { auth, signOut } from '@/auth'
+import { db } from '@/db'
+import { retreats } from '@/db/schema'
 import { CardWrapper } from '@/components/card-wrapper/CardWrapper'
 import { Button } from '@/components/ui/button'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger
+} from '@/components/ui/tooltip'
 import Link from 'next/link'
 
 const AdminPage = async () => {
   const session = await auth()
+
+  // Cheapest existence check, the invite form requires selecting a retreat,
+  // so there's nothing useful to do there without at least one.
+  const [someRetreat] = await db.select({ id: retreats.id }).from(retreats).limit(1)
+  const hasRetreats = Boolean(someRetreat)
 
   return (
     <main className="min-h-screen bg-brand-rose-300 px-4 py-12">
@@ -33,9 +46,23 @@ const AdminPage = async () => {
           title="Participants"
           description="Invite new participants to the retreat"
         >
-          <Button asChild>
-            <Link href="/admin/invite">Invite a participant</Link>
-          </Button>
+          {hasRetreats ? (
+            <Button asChild>
+              <Link href="/admin/invite">Invite a participant</Link>
+            </Button>
+          ) : (
+            <div className="flex items-center gap-2">
+              <Button disabled>Invite a participant</Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span tabIndex={0}>
+                    <Info className="size-4 text-muted-foreground" />
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>Create an itinerary first</TooltipContent>
+              </Tooltip>
+            </div>
+          )}
         </CardWrapper>
 
         <CardWrapper
