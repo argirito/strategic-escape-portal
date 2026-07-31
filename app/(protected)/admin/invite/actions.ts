@@ -1,10 +1,12 @@
 'use server'
 
 import { eq } from 'drizzle-orm'
+import { headers } from 'next/headers'
 import { db } from '@/db'
 import { participantProfiles, retreats, users } from '@/db/schema'
 import { auth, signIn } from '@/auth'
 import { EMAIL_REGEX } from '@/lib/email'
+import { createMagicLinkUrl } from '@/lib/magicLink'
 
 type InviteState = {
   status: 'success' | 'error'
@@ -25,6 +27,19 @@ const computeAccessExpiresAt = (retreatEndDate: string) => {
   const accessExpiresAt = new Date(`${retreatEndDate}T00:00:00Z`)
   accessExpiresAt.setUTCDate(accessExpiresAt.getUTCDate() + ACCESS_EXPIRY_DAYS)
   return accessExpiresAt
+}
+
+// Same host-derivation approach as app/verify-request/confirm/page.tsx,
+// respects trustHost: true (already set in auth.ts) for reverse-proxied
+// deploys via x-forwarded-proto, no separate NEXT_PUBLIC_APP_URL env var to
+// keep in sync per environment.
+const resolveOrigin = async () => {
+  const headerList = await headers()
+  const host = headerList.get('host')
+  const protocol =
+    headerList.get('x-forwarded-proto') ??
+    (process.env.NODE_ENV === 'production' ? 'https' : 'http')
+  return `${protocol}://${host}`
 }
 
 export const inviteParticipant = async (
@@ -124,7 +139,11 @@ export const reassignParticipant = async (
   }
 
   const [retreat] = await db
-    .select({ endDate: retreats.endDate })
+    .select({
+      name: retreats.name,
+      startDate: retreats.startDate,
+      endDate: retreats.endDate
+    })
     .from(retreats)
     .where(eq(retreats.id, retreatId))
     .limit(1)
@@ -134,7 +153,7 @@ export const reassignParticipant = async (
   }
 
   const [participant] = await db
-    .select({ id: users.id, role: users.role })
+    .select({ id: users.id, role: users.role, email: users.email, name: users.name })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1)
@@ -158,6 +177,40 @@ export const reassignParticipant = async (
         updatedAt: new Date()
       }
     })
+
+  try {
+    const origin = await resolveOrigin()
+    const magicLinkUrl = await createMagicLinkUrl(participant.email, origin)
+    const displayName = participant.name ?? participant.email
+
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.AUTH_RESEND_KEY}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        from: process.env.AUTH_RESEND_FROM,
+        to: participant.email,
+        subject: 'Time for another adventure together',
+        html: `<p>Hi ${displayName},</p><p>Time for another adventure together. You've been added to ${retreat.name}, happening ${retreat.startDate} to ${retreat.endDate}.</p><p><a href="${magicLinkUrl}">Click below to access your itinerary</a></p><p>See you there.</p>`,
+        text: `Hi ${displayName},\n\nTime for another adventure together. You've been added to ${retreat.name}, happening ${retreat.startDate} to ${retreat.endDate}.\n\nClick below to access your itinerary:\n${magicLinkUrl}\n\nSee you there.`
+      })
+    })
+
+    if (!res.ok) {
+      throw new Error(`Resend error: ${await res.text()}`)
+    }
+  } catch {
+    // The retreat assignment above already succeeded and is not rolled
+    // back, only the notification failed, the admin needs to know that
+    // distinction rather than a generic error implying nothing happened.
+    return {
+      status: 'error',
+      message:
+        'The participant was added to the retreat, but the notification email could not be sent.'
+    }
+  }
 
   return { status: 'success', message: 'Participant added to the retreat.' }
 }
