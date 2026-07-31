@@ -37,10 +37,16 @@ const submitAction = async (
   return inviteParticipant(email, retreatId)
 }
 
-const InviteParticipantForm = ({ retreats }: { retreats: Retreat[] }) => {
+const InviteParticipantForm = ({
+  retreats,
+  initialRetreatId
+}: {
+  retreats: Retreat[]
+  initialRetreatId?: string
+}) => {
   const [state, formAction, isPending] = useActionState(submitAction, null)
   const [email, setEmail] = useState('')
-  const [retreatId, setRetreatId] = useState('')
+  const [retreatId, setRetreatId] = useState(initialRetreatId ?? '')
 
   const canSubmit = EMAIL_REGEX.test(email) && retreatId.length > 0
 

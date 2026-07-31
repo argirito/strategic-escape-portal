@@ -5,6 +5,7 @@ import { db } from '@/db'
 import { events, participantsEvents, retreats } from '@/db/schema'
 import { auth } from '@/auth'
 import { EventAssignment, ItineraryEvent } from '../types'
+import { getAvailableParticipants } from './participantAvailability'
 
 type Retreat = {
   id: string
@@ -14,7 +15,7 @@ type Retreat = {
 }
 
 type CreateRetreatState =
-  | { status: 'success'; retreat: Retreat }
+  | { status: 'success'; retreat: Retreat; hasAvailableParticipant: boolean }
   | { status: 'error'; message: string }
 
 export const createRetreat = async (input: {
@@ -43,7 +44,17 @@ export const createRetreat = async (input: {
     .values({ name, startDate: input.startDate, endDate: input.endDate })
     .returning()
 
-  return { status: 'success', retreat }
+  // The retreat that was just created is never itself "today's active
+  // retreat" in practice (itineraries are built ahead of time), so this
+  // deliberately checks availability against today's active retreat, not
+  // the one just created, see Feature 3.1's scope notes.
+  const availableParticipants = await getAvailableParticipants()
+
+  return {
+    status: 'success',
+    retreat,
+    hasAvailableParticipant: availableParticipants.length > 0
+  }
 }
 
 type CreateEventState =

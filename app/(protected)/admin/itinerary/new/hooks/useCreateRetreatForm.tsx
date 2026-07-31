@@ -10,7 +10,9 @@ type Retreat = {
 
 type FormMessage = { message: string } | null
 
-export const useCreateRetreatForm = (onSuccess: (retreat: Retreat) => void) => {
+export const useCreateRetreatForm = (
+  onSuccess: (retreat: Retreat, hasAvailableParticipant: boolean) => void
+) => {
   const submit = async (
     _prevState: FormMessage,
     formData: FormData
@@ -32,7 +34,7 @@ export const useCreateRetreatForm = (onSuccess: (retreat: Retreat) => void) => {
       return { message: result.message }
     }
 
-    onSuccess(result.retreat)
+    onSuccess(result.retreat, result.hasAvailableParticipant)
     return null
   }
 
