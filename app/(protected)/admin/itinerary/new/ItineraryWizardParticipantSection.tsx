@@ -27,6 +27,7 @@ import {
   TooltipContent,
   TooltipTrigger
 } from '@/components/ui/tooltip'
+import { ParticipantReusePicker } from './ParticipantReusePicker'
 
 type ItineraryWizardParticipantSectionProps = {
   isGroupEvent: boolean
@@ -46,6 +47,8 @@ type ItineraryWizardParticipantSectionProps = {
   includedRows: ParticipantRow[]
   eventId: string | null
   bookingsByParticipant: Record<string, Booking[]>
+  availableParticipants: Participant[]
+  onParticipantReassigned: (participant: Participant) => void
 }
 
 export const ItineraryWizardParticipantSection = ({
@@ -65,7 +68,9 @@ export const ItineraryWizardParticipantSection = ({
   includedRows,
   eventTitle,
   eventId,
-  bookingsByParticipant
+  bookingsByParticipant,
+  availableParticipants,
+  onParticipantReassigned
 }: ItineraryWizardParticipantSectionProps) => {
   const { handleSave, isSaving, saveError } = useSaveParticipantAssignments({
     eventId,
@@ -124,197 +129,205 @@ export const ItineraryWizardParticipantSection = ({
   }
 
   return (
-    <CardWrapper
-      title="Assign participants"
-      description={`Event: ${eventTitle}`}
-      footer={
-        <div className="flex flex-col gap-2 w-full">
-          <Button
-            type="button"
-            disabled={saveDisabled}
-            onClick={handleSave}
-            className="self-start"
-          >
-            <Save className="size-4" />
-            {isSaving ? 'Saving...' : 'Save'}
-          </Button>
-          {saveError && (
-            <p
-              role="alert"
-              className="flex items-center gap-2 text-sm text-destructive"
+    <div className="flex flex-col gap-6">
+      <ParticipantReusePicker
+        retreat={selectedRetreat}
+        availableParticipants={availableParticipants}
+        onReassigned={onParticipantReassigned}
+      />
+
+      <CardWrapper
+        title="Assign participants"
+        description={`Event: ${eventTitle}`}
+        footer={
+          <div className="flex flex-col gap-2 w-full">
+            <Button
+              type="button"
+              disabled={saveDisabled}
+              onClick={handleSave}
+              className="self-start"
             >
-              <TriangleAlert className="size-4" />
-              {saveError}
-            </p>
-          )}
-        </div>
-      }
-    >
-      <div className="flex flex-col gap-6">
-        <div className="flex items-center gap-2">
-          <Switch
-            id="is-group-event"
-            checked={isGroupEvent}
-            onCheckedChange={setIsGroupEvent}
-          />
-          <Label htmlFor="is-group-event" className="flex items-center gap-2">
-            <Users className="size-4" />
-            Is a group event
-          </Label>
-        </div>
+              <Save className="size-4" />
+              {isSaving ? 'Saving...' : 'Save'}
+            </Button>
+            {saveError && (
+              <p
+                role="alert"
+                className="flex items-center gap-2 text-sm text-destructive"
+              >
+                <TriangleAlert className="size-4" />
+                {saveError}
+              </p>
+            )}
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-6">
+          <div className="flex items-center gap-2">
+            <Switch
+              id="is-group-event"
+              checked={isGroupEvent}
+              onCheckedChange={setIsGroupEvent}
+            />
+            <Label htmlFor="is-group-event" className="flex items-center gap-2">
+              <Users className="size-4" />
+              Is a group event
+            </Label>
+          </div>
 
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="date">Date</Label>
-          <Input
-            id="date"
-            type="date"
-            value={date}
-            min={selectedRetreat.startDate}
-            max={selectedRetreat.endDate}
-            onChange={(event) => setDate(event.target.value)}
-            className="max-w-xs"
-          />
-        </div>
-        <div
-          className={cn(
-            'flex gap-6',
-            isGroupEvent ? 'flex-row items-start' : 'flex-col'
-          )}
-        >
-          {isGroupEvent && (
-            <fieldset className="flex w-64 shrink-0 flex-col gap-4">
-              <legend className="mb-2 text-sm font-medium">
-                Time for included participants
-              </legend>
-              <div className="flex gap-4">
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="group-start">Start time</Label>
-                  <Input
-                    id="group-start"
-                    type="time"
-                    value={groupStart}
-                    onChange={(event) => setGroupStart(event.target.value)}
-                  />
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="date">Date</Label>
+            <Input
+              id="date"
+              type="date"
+              value={date}
+              min={selectedRetreat.startDate}
+              max={selectedRetreat.endDate}
+              onChange={(event) => setDate(event.target.value)}
+              className="max-w-xs"
+            />
+          </div>
+          <div
+            className={cn(
+              'flex gap-6',
+              isGroupEvent ? 'flex-row items-start' : 'flex-col'
+            )}
+          >
+            {isGroupEvent && (
+              <fieldset className="flex w-64 shrink-0 flex-col gap-4">
+                <legend className="mb-2 text-sm font-medium">
+                  Time for included participants
+                </legend>
+                <div className="flex gap-4">
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor="group-start">Start time</Label>
+                    <Input
+                      id="group-start"
+                      type="time"
+                      value={groupStart}
+                      onChange={(event) => setGroupStart(event.target.value)}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor="group-end">End time</Label>
+                    <Input
+                      id="group-end"
+                      type="time"
+                      value={groupEnd}
+                      onChange={(event) => setGroupEnd(event.target.value)}
+                    />
+                  </div>
                 </div>
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="group-end">End time</Label>
-                  <Input
-                    id="group-end"
-                    type="time"
-                    value={groupEnd}
-                    onChange={(event) => setGroupEnd(event.target.value)}
-                  />
-                </div>
-              </div>
-              {groupInvalidDuration && (
-                <p
-                  role="alert"
-                  className="flex items-center gap-2 text-sm text-destructive"
-                >
-                  <TriangleAlert className="size-4" />
-                  Start time must be before end time.
-                </p>
-              )}
-            </fieldset>
-          )}
+                {groupInvalidDuration && (
+                  <p
+                    role="alert"
+                    className="flex items-center gap-2 text-sm text-destructive"
+                  >
+                    <TriangleAlert className="size-4" />
+                    Start time must be before end time.
+                  </p>
+                )}
+              </fieldset>
+            )}
 
-          <div className="flex-1">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Participant</TableHead>
-                  <TableHead className="text-center">
-                    Not for this event
-                  </TableHead>
-                  {!isGroupEvent && (
-                    <>
-                      <TableHead>Start time</TableHead>
-                      <TableHead>End time</TableHead>
-                    </>
-                  )}
-                  {hasConflicts && (
-                    <TableHead className="text-center">Conflict</TableHead>
-                  )}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((row) => {
-                  const participant = participants.find(
-                    (candidate) => candidate.id === row.participantId
-                  )
-                  return (
-                    <TableRow key={row.participantId}>
-                      <TableCell>
-                        {participant?.name ?? participant?.email}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex justify-center">
-                          <Checkbox
-                            checked={row.excluded}
-                            onCheckedChange={(checked) =>
-                              updateRow(row.participantId, {
-                                excluded: checked === true
-                              })
-                            }
-                          />
-                        </div>
-                      </TableCell>
-                      {!isGroupEvent && (
-                        <>
-                          <TableCell>
-                            <Input
-                              type="time"
-                              value={row.startTime}
-                              disabled={row.excluded}
-                              onChange={(event) =>
-                                updateRow(row.participantId, {
-                                  startTime: event.target.value
-                                })
-                              }
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              type="time"
-                              value={row.endTime}
-                              disabled={row.excluded}
-                              onChange={(event) =>
-                                updateRow(row.participantId, {
-                                  endTime: event.target.value
-                                })
-                              }
-                            />
-                          </TableCell>
-                        </>
-                      )}
-                      {hasConflicts && (
-                        <TableCell className="text-center">
-                          {!row.excluded && conflicts[row.participantId] && (
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <span
-                                  role="alert"
-                                  tabIndex={0}
-                                  className="inline-flex cursor-help text-destructive"
-                                >
-                                  <Info className="size-4" />
-                                </span>
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                {conflicts[row.participantId]}
-                              </TooltipContent>
-                            </Tooltip>
-                          )}
+            <div className="flex-1">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Participant</TableHead>
+                    <TableHead className="text-center">
+                      Not for this event
+                    </TableHead>
+                    {!isGroupEvent && (
+                      <>
+                        <TableHead>Start time</TableHead>
+                        <TableHead>End time</TableHead>
+                      </>
+                    )}
+                    {hasConflicts && (
+                      <TableHead className="text-center">Conflict</TableHead>
+                    )}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((row) => {
+                    const participant = participants.find(
+                      (candidate) => candidate.id === row.participantId
+                    )
+                    return (
+                      <TableRow key={row.participantId}>
+                        <TableCell>
+                          {participant?.name ?? participant?.email}
                         </TableCell>
-                      )}
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
+                        <TableCell>
+                          <div className="flex justify-center">
+                            <Checkbox
+                              checked={row.excluded}
+                              onCheckedChange={(checked) =>
+                                updateRow(row.participantId, {
+                                  excluded: checked === true
+                                })
+                              }
+                            />
+                          </div>
+                        </TableCell>
+                        {!isGroupEvent && (
+                          <>
+                            <TableCell>
+                              <Input
+                                type="time"
+                                value={row.startTime}
+                                disabled={row.excluded}
+                                onChange={(event) =>
+                                  updateRow(row.participantId, {
+                                    startTime: event.target.value
+                                  })
+                                }
+                              />
+                            </TableCell>
+                            <TableCell>
+                              <Input
+                                type="time"
+                                value={row.endTime}
+                                disabled={row.excluded}
+                                onChange={(event) =>
+                                  updateRow(row.participantId, {
+                                    endTime: event.target.value
+                                  })
+                                }
+                              />
+                            </TableCell>
+                          </>
+                        )}
+                        {hasConflicts && (
+                          <TableCell className="text-center">
+                            {!row.excluded && conflicts[row.participantId] && (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <span
+                                    role="alert"
+                                    tabIndex={0}
+                                    className="inline-flex cursor-help text-destructive"
+                                  >
+                                    <Info className="size-4" />
+                                  </span>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  {conflicts[row.participantId]}
+                                </TooltipContent>
+                              </Tooltip>
+                            )}
+                          </TableCell>
+                        )}
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            </div>
           </div>
         </div>
-      </div>
-    </CardWrapper>
+      </CardWrapper>
+    </div>
   )
 }

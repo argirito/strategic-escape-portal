@@ -1,5 +1,6 @@
 import ItineraryWizard from '../../../../../new/ItineraryWizard'
 import { getEventsForRetreat } from '../../../../../new/actions'
+import { getAvailableParticipants } from '../../../../../new/participantAvailability'
 import { getItineraryData } from '../../../../../new/queries'
 
 const EditEventPage = async ({
@@ -19,6 +20,9 @@ const EditEventPage = async ({
   const initialEvents =
     eventsResult?.status === 'success' ? eventsResult.events : []
   const targetExists = initialEvents.some((event) => event.id === eventId)
+  const initialAvailableParticipants = retreat
+    ? await getAvailableParticipants(retreat.id)
+    : []
 
   // A missing target (deleted, or a stale/hand-typed URL) falls back to a
   // blank new-event state on the same retreat rather than an error page,
@@ -41,6 +45,7 @@ const EditEventPage = async ({
       initialRetreat={retreat}
       initialEventId={targetExists ? eventId : null}
       initialEvents={initialEvents}
+      initialAvailableParticipants={initialAvailableParticipants}
     />
   )
 }

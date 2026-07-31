@@ -87,7 +87,8 @@ const ItineraryWizard = ({
   initialStage,
   initialRetreat,
   initialEventId,
-  initialEvents
+  initialEvents,
+  initialAvailableParticipants
 }: {
   retreats: Retreat[]
   participants: Participant[]
@@ -96,6 +97,7 @@ const ItineraryWizard = ({
   initialRetreat: Retreat | null
   initialEventId: string | null
   initialEvents: ItineraryEvent[]
+  initialAvailableParticipants: Participant[]
 }) => {
   const router = useRouter()
 
@@ -160,6 +162,9 @@ const ItineraryWizard = ({
     useState<ParticipantFieldsSnapshot>(() => blankParticipantFields(participants))
 
   const [events, setEvents] = useState<ItineraryEvent[]>(initialEvents)
+  const [availableParticipants, setAvailableParticipants] = useState<
+    Participant[]
+  >(initialAvailableParticipants)
   const [selectedDay, setSelectedDay] = useState(
     editingEventScheduled
       ? (editingEvent?.day ?? '')
@@ -431,6 +436,12 @@ const ItineraryWizard = ({
                   }}
                   includedRows={includedRows}
                   eventId={eventId}
+                  availableParticipants={availableParticipants}
+                  onParticipantReassigned={(participant) => {
+                    setAvailableParticipants((prev) =>
+                      prev.filter((candidate) => candidate.id !== participant.id)
+                    )
+                  }}
                 />
               )}
             </div>

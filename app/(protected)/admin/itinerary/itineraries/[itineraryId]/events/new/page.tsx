@@ -1,5 +1,6 @@
 import ItineraryWizard from '../../../../new/ItineraryWizard'
 import { getEventsForRetreat } from '../../../../new/actions'
+import { getAvailableParticipants } from '../../../../new/participantAvailability'
 import { getItineraryData } from '../../../../new/queries'
 
 const NewEventPage = async ({
@@ -15,6 +16,9 @@ const NewEventPage = async ({
   const eventsResult = retreat ? await getEventsForRetreat(retreat.id) : null
   const initialEvents =
     eventsResult?.status === 'success' ? eventsResult.events : []
+  const initialAvailableParticipants = retreat
+    ? await getAvailableParticipants(retreat.id)
+    : []
 
   return (
     <ItineraryWizard
@@ -25,6 +29,7 @@ const NewEventPage = async ({
       initialRetreat={retreat}
       initialEventId={null}
       initialEvents={initialEvents}
+      initialAvailableParticipants={initialAvailableParticipants}
     />
   )
 }
