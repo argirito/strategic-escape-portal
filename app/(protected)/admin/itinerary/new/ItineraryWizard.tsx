@@ -498,7 +498,18 @@ const ItineraryWizard = ({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Go back</AlertDialogCancel>
-            <AlertDialogAction onClick={() => setInviteModalOpen(true)}>
+            <AlertDialogAction
+              onClick={(event) => {
+                // AlertDialogAction is Radix's DialogPrimitive.Close under
+                // the hood, it always closes this AlertDialog on click.
+                // Left unchecked, that fires the onOpenChange(false) above
+                // and navigates to ITINERARIES_URL, undoing the open we're
+                // about to do in the same click. preventDefault stops
+                // Radix's own close, leaving only ours (the invite modal).
+                event.preventDefault()
+                setInviteModalOpen(true)
+              }}
+            >
               <UserPlus className="size-4" />
               Invite a participant
             </AlertDialogAction>
