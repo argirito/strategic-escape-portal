@@ -15,6 +15,7 @@ const ItinerariesPage = async () => {
       initialEventId={null}
       initialEvents={[]}
       initialAvailableParticipants={[]}
+      initialCanProceedToEvents={true}
     />
   )
 }

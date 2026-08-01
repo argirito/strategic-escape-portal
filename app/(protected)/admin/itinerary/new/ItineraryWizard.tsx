@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, UserPlus } from 'lucide-react'
 import Link from 'next/link'
 import {
   AlertDialog,
@@ -88,7 +88,8 @@ const ItineraryWizard = ({
   initialRetreat,
   initialEventId,
   initialEvents,
-  initialAvailableParticipants
+  initialAvailableParticipants,
+  initialCanProceedToEvents
 }: {
   retreats: Retreat[]
   participants: Participant[]
@@ -98,18 +99,25 @@ const ItineraryWizard = ({
   initialEventId: string | null
   initialEvents: ItineraryEvent[]
   initialAvailableParticipants: Participant[]
+  initialCanProceedToEvents: boolean
 }) => {
   const router = useRouter()
 
-  // stage / selectedRetreat / eventId are resolved server-side from the URL
-  // (see the three page.tsx files under itinerary/itineraries/) and never
-  // change within a single mount: every wizard-step transition in this app
-  // navigates to a different route, which always remounts this component
-  // fresh with new initial* props. There is no in-place "switch step"
-  // interaction left to model as client state for these three.
+  // stage / selectedRetreat / eventId / canProceedToEvents are resolved
+  // server-side from the URL (see the three page.tsx files under
+  // itinerary/itineraries/) and never change within a single mount: every
+  // wizard-step transition in this app navigates to a different route,
+  // which always remounts this component fresh with new initial* props.
+  // There is no in-place "switch step" interaction left to model as client
+  // state for these. Keeping canProceedToEvents a plain read (not
+  // useState) matters: router.refresh() re-renders this Server Component
+  // tree with fresh props without a full remount, a useState-seeded copy
+  // would not pick that up (its initializer only runs on mount), a plain
+  // read does.
   const stage = initialStage
   const selectedRetreat = initialRetreat
   const eventId = initialEventId
+  const canProceedToEvents = initialCanProceedToEvents
 
   const editingEvent = eventId
     ? (initialEvents.find((event) => event.id === eventId) ?? null)
@@ -389,7 +397,7 @@ const ItineraryWizard = ({
           />
         )}
 
-        {stage !== 'retreat' && selectedRetreat && (
+        {stage !== 'retreat' && selectedRetreat && canProceedToEvents && (
           <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
             <div
               className={cn(
@@ -462,6 +470,45 @@ const ItineraryWizard = ({
           </div>
         )}
       </div>
+
+      {/* Re-checked on every entry to the events wizard (creation redirect
+          or re-entering from the retreat list), not just once at creation,
+          see Feature 3.1's QA fix. No wizard content renders behind this,
+          every dismissal path (Cancel, Escape, outside click) converges on
+          the same "Go back" outcome via onOpenChange, there is no way to
+          silently land on the wizard content without choosing one of the
+          two actions below. */}
+      <AlertDialog
+        open={Boolean(
+          stage !== 'retreat' && selectedRetreat && !canProceedToEvents
+        )}
+        onOpenChange={(open) => {
+          if (!open) router.push(ITINERARIES_URL)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>No participants available</AlertDialogTitle>
+            <AlertDialogDescription>
+              Add at least one participant before creating events for this
+              retreat.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Go back</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (selectedRetreat) {
+                  router.push(`/admin/invite?retreatId=${selectedRetreat.id}`)
+                }
+              }}
+            >
+              <UserPlus className="size-4" />
+              Invite a participant
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog
         open={pendingDiscardAction !== null}

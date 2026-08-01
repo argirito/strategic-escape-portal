@@ -46,6 +46,12 @@ const EditEventPage = async ({
       initialEventId={targetExists ? eventId : null}
       initialEvents={initialEvents}
       initialAvailableParticipants={initialAvailableParticipants}
+      // The re-check on entry (Feature 3.1's QA fix) only applies to
+      // /events/new, not to editing an already-scheduled event, blocking
+      // edits just because nobody currently reads as "available" would stop
+      // an admin from fixing a typo on an event that already has people on
+      // it.
+      initialCanProceedToEvents={true}
     />
   )
 }

@@ -1,22 +1,5 @@
 import { useState } from 'react'
-import {
-  Calendar,
-  CalendarPlus,
-  MapPin,
-  Plus,
-  TriangleAlert,
-  UserPlus
-} from 'lucide-react'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from '@/components/ui/alert-dialog'
+import { Calendar, CalendarPlus, MapPin, Plus, TriangleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -46,19 +29,10 @@ export const ItineraryWizardRetreatSection = ({
 }: ItineraryWizardRetreatSectionProps) => {
   const router = useRouter()
 
-  // Set when a just-created retreat has no available participant to assign
-  // events to, blocks advancing into the wizard until the admin either goes
-  // to invite one (this retreat preselected) or dismisses and stays here.
-  const [blockedRetreat, setBlockedRetreat] = useState<Retreat | null>(null)
-
   const [retreatFormState, retreatFormAction, isCreatingRetreat] =
-    useCreateRetreatForm((retreat, hasAvailableParticipant) => {
+    useCreateRetreatForm((retreat) => {
       router.refresh()
-      if (hasAvailableParticipant) {
-        onAdvanceToEvent(retreat)
-      } else {
-        setBlockedRetreat(retreat)
-      }
+      onAdvanceToEvent(retreat)
     })
 
   const [startDate, setStartDate] = useState('')
@@ -167,36 +141,6 @@ export const ItineraryWizardRetreatSection = ({
           </div>
         </CardWrapper>
       </form>
-
-      <AlertDialog
-        open={blockedRetreat !== null}
-        onOpenChange={(open) => {
-          if (!open) setBlockedRetreat(null)
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>No participants available</AlertDialogTitle>
-            <AlertDialogDescription>
-              Add at least one participant before creating events for this
-              retreat.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Go back</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (blockedRetreat) {
-                  router.push(`/admin/invite?retreatId=${blockedRetreat.id}`)
-                }
-              }}
-            >
-              <UserPlus className="size-4" />
-              Invite a participant
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   )
 }

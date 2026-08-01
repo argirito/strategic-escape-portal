@@ -52,3 +52,20 @@ export const getAvailableParticipants = async (
     .filter((row) => !row.retreatId || !excludedRetreatIds.includes(row.retreatId))
     .map(({ id, email, name }) => ({ id, email, name }))
 }
+
+// Whether this retreat already has at least one participant attached, a
+// separate question from getAvailableParticipants: a retreat can have
+// participants assigned (via Piece B's reuse picker) while the general pool
+// of free participants is empty, that retreat is still fine to build events
+// for, it just has nobody *left over* to add.
+export const hasAssignedParticipant = async (
+  retreatId: string
+): Promise<boolean> => {
+  const [row] = await db
+    .select({ id: participantProfiles.id })
+    .from(participantProfiles)
+    .where(eq(participantProfiles.retreatId, retreatId))
+    .limit(1)
+
+  return Boolean(row)
+}
