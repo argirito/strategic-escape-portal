@@ -25,6 +25,7 @@ import {
   Stage
 } from '../types'
 import { deleteEvent, getEventAssignments } from './actions'
+import { InviteParticipantModal } from './InviteParticipantModal'
 import { ItineraryPreviewCard } from './ItineraryPreviewCard'
 import { ItineraryWizardEventSection } from './ItineraryWizardEventSection'
 import { ItineraryWizardParticipantSection } from './ItineraryWizardParticipantSection'
@@ -182,6 +183,7 @@ const ItineraryWizard = ({
     useState<PendingDiscardAction | null>(null)
   const [deleteTargetEvent, setDeleteTargetEvent] =
     useState<ItineraryEvent | null>(null)
+  const [inviteModalOpen, setInviteModalOpen] = useState(false)
 
   const includedRows = rows.filter((row) => !row.excluded)
 
@@ -496,19 +498,21 @@ const ItineraryWizard = ({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Go back</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (selectedRetreat) {
-                  router.push(`/admin/invite?retreatId=${selectedRetreat.id}`)
-                }
-              }}
-            >
+            <AlertDialogAction onClick={() => setInviteModalOpen(true)}>
               <UserPlus className="size-4" />
               Invite a participant
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {selectedRetreat && (
+        <InviteParticipantModal
+          retreat={selectedRetreat}
+          open={inviteModalOpen}
+          onOpenChange={setInviteModalOpen}
+        />
+      )}
 
       <AlertDialog
         open={pendingDiscardAction !== null}

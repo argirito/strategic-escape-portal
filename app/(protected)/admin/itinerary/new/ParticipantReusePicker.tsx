@@ -1,11 +1,11 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import Link from 'next/link'
 import { UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 import { reassignParticipant } from '../../invite/actions'
 import { Participant, Retreat } from '../types'
+import { InviteParticipantModal } from './InviteParticipantModal'
 import { CardWrapper } from '@/components/card-wrapper/CardWrapper'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -30,6 +30,7 @@ export const ParticipantReusePicker = ({
 }: ParticipantReusePickerProps) => {
   const [participantId, setParticipantId] = useState('')
   const [isPending, startTransition] = useTransition()
+  const [inviteModalOpen, setInviteModalOpen] = useState(false)
 
   const handleAdd = () => {
     const participant = availableParticipants.find(
@@ -61,11 +62,19 @@ export const ParticipantReusePicker = ({
       }
     >
       <div className="flex flex-col gap-4">
-        <Button asChild variant="outline" className="self-start">
-          <Link href={`/admin/invite?retreatId=${retreat.id}`}>
-            Invite a new participant
-          </Link>
+        <Button
+          type="button"
+          variant="outline"
+          className="self-start"
+          onClick={() => setInviteModalOpen(true)}
+        >
+          Invite a new participant
         </Button>
+        <InviteParticipantModal
+          retreat={retreat}
+          open={inviteModalOpen}
+          onOpenChange={setInviteModalOpen}
+        />
 
         {availableParticipants.length > 0 && (
           <div className="flex items-end gap-2">
