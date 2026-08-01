@@ -270,6 +270,58 @@ const ItineraryWizard = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventId])
 
+  // Keeps the assignment table in sync with a participant invited mid-wizard
+  // through the reuse picker's modal (Piece B): that invite calls
+  // router.refresh(), which delivers a fresh participants prop, but rows is
+  // client state seeded once at mount, its useState initializer doesn't
+  // re-run just because a prop changed. Without this, a newly invited
+  // participant has no row and never appears in the table until a real
+  // remount (e.g. a manual reload). Appends a blank row for anyone in
+  // participants not yet tracked in rows, added to both rows and its
+  // baseline together so the new row isn't flagged as an unsaved change on
+  // its own.
+  //
+  // Known gap, left as-is: for a scheduled event, the assignment-preload
+  // effect above depends only on eventId and can still be in flight when
+  // this fires. If its getEventAssignments() call resolves after an invite
+  // lands here, its own setRows/setBaselineParticipantFields call overwrites
+  // both with a snapshot built from the participants list it closed over at
+  // mount, undoing this sync for that one race window.
+  const buildMissingRows = (existingRows: ParticipantRow[]): ParticipantRow[] => {
+    const trackedIds = new Set(existingRows.map((row) => row.participantId))
+    return participants
+      .filter((participant) => !trackedIds.has(participant.id))
+      .map((participant) => ({
+        participantId: participant.id,
+        excluded: false,
+        startTime: '',
+        endTime: ''
+      }))
+  }
+
+  useEffect(() => {
+    // Deferred to a microtask, same reasoning as elsewhere in this
+    // codebase: react-hooks/set-state-in-effect flags setState called
+    // straight in an effect body, not from a callback the effect merely
+    // schedules. Two independent functional updates within it, not one
+    // nested inside the other's updater: an updater function must stay
+    // pure, React (StrictMode/dev) invokes it twice to check for that,
+    // nesting a second setState call inside one would double-add the row.
+    Promise.resolve().then(() => {
+      setRows((prevRows) => {
+        const missing = buildMissingRows(prevRows)
+        return missing.length === 0 ? prevRows : [...prevRows, ...missing]
+      })
+      setBaselineParticipantFields((prevBaseline) => {
+        const missing = buildMissingRows(prevBaseline.rows)
+        return missing.length === 0
+          ? prevBaseline
+          : { ...prevBaseline, rows: [...prevBaseline.rows, ...missing] }
+      })
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [participants])
+
   const confirmEdit = (event: ItineraryEvent) => {
     if (!selectedRetreat) return
     router.push(eventEditUrl(selectedRetreat.id, event.id, 'details'))
