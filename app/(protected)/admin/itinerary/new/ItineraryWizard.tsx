@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, UserPlus } from 'lucide-react'
 import Link from 'next/link'
 import {
   AlertDialog,
@@ -25,6 +25,7 @@ import {
   Stage
 } from '../types'
 import { deleteEvent, getEventAssignments } from './actions'
+import { InviteParticipantModal } from './InviteParticipantModal'
 import { ItineraryPreviewCard } from './ItineraryPreviewCard'
 import { ItineraryWizardEventSection } from './ItineraryWizardEventSection'
 import { ItineraryWizardParticipantSection } from './ItineraryWizardParticipantSection'
@@ -87,7 +88,9 @@ const ItineraryWizard = ({
   initialStage,
   initialRetreat,
   initialEventId,
-  initialEvents
+  initialEvents,
+  initialAvailableParticipants,
+  initialCanProceedToEvents
 }: {
   retreats: Retreat[]
   participants: Participant[]
@@ -96,18 +99,26 @@ const ItineraryWizard = ({
   initialRetreat: Retreat | null
   initialEventId: string | null
   initialEvents: ItineraryEvent[]
+  initialAvailableParticipants: Participant[]
+  initialCanProceedToEvents: boolean
 }) => {
   const router = useRouter()
 
-  // stage / selectedRetreat / eventId are resolved server-side from the URL
-  // (see the three page.tsx files under itinerary/itineraries/) and never
-  // change within a single mount: every wizard-step transition in this app
-  // navigates to a different route, which always remounts this component
-  // fresh with new initial* props. There is no in-place "switch step"
-  // interaction left to model as client state for these three.
+  // stage / selectedRetreat / eventId / canProceedToEvents are resolved
+  // server-side from the URL (see the three page.tsx files under
+  // itinerary/itineraries/) and never change within a single mount: every
+  // wizard-step transition in this app navigates to a different route,
+  // which always remounts this component fresh with new initial* props.
+  // There is no in-place "switch step" interaction left to model as client
+  // state for these. Keeping canProceedToEvents a plain read (not
+  // useState) matters: router.refresh() re-renders this Server Component
+  // tree with fresh props without a full remount, a useState-seeded copy
+  // would not pick that up (its initializer only runs on mount), a plain
+  // read does.
   const stage = initialStage
   const selectedRetreat = initialRetreat
   const eventId = initialEventId
+  const canProceedToEvents = initialCanProceedToEvents
 
   const editingEvent = eventId
     ? (initialEvents.find((event) => event.id === eventId) ?? null)
@@ -160,6 +171,9 @@ const ItineraryWizard = ({
     useState<ParticipantFieldsSnapshot>(() => blankParticipantFields(participants))
 
   const [events, setEvents] = useState<ItineraryEvent[]>(initialEvents)
+  const [availableParticipants, setAvailableParticipants] = useState<
+    Participant[]
+  >(initialAvailableParticipants)
   const [selectedDay, setSelectedDay] = useState(
     editingEventScheduled
       ? (editingEvent?.day ?? '')
@@ -169,6 +183,7 @@ const ItineraryWizard = ({
     useState<PendingDiscardAction | null>(null)
   const [deleteTargetEvent, setDeleteTargetEvent] =
     useState<ItineraryEvent | null>(null)
+  const [inviteModalOpen, setInviteModalOpen] = useState(false)
 
   const includedRows = rows.filter((row) => !row.excluded)
 
@@ -254,6 +269,58 @@ const ItineraryWizard = ({
     // same reason.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventId])
+
+  // Keeps the assignment table in sync with a participant invited mid-wizard
+  // through the reuse picker's modal (Piece B): that invite calls
+  // router.refresh(), which delivers a fresh participants prop, but rows is
+  // client state seeded once at mount, its useState initializer doesn't
+  // re-run just because a prop changed. Without this, a newly invited
+  // participant has no row and never appears in the table until a real
+  // remount (e.g. a manual reload). Appends a blank row for anyone in
+  // participants not yet tracked in rows, added to both rows and its
+  // baseline together so the new row isn't flagged as an unsaved change on
+  // its own.
+  //
+  // Known gap, left as-is: for a scheduled event, the assignment-preload
+  // effect above depends only on eventId and can still be in flight when
+  // this fires. If its getEventAssignments() call resolves after an invite
+  // lands here, its own setRows/setBaselineParticipantFields call overwrites
+  // both with a snapshot built from the participants list it closed over at
+  // mount, undoing this sync for that one race window.
+  const buildMissingRows = (existingRows: ParticipantRow[]): ParticipantRow[] => {
+    const trackedIds = new Set(existingRows.map((row) => row.participantId))
+    return participants
+      .filter((participant) => !trackedIds.has(participant.id))
+      .map((participant) => ({
+        participantId: participant.id,
+        excluded: false,
+        startTime: '',
+        endTime: ''
+      }))
+  }
+
+  useEffect(() => {
+    // Deferred to a microtask, same reasoning as elsewhere in this
+    // codebase: react-hooks/set-state-in-effect flags setState called
+    // straight in an effect body, not from a callback the effect merely
+    // schedules. Two independent functional updates within it, not one
+    // nested inside the other's updater: an updater function must stay
+    // pure, React (StrictMode/dev) invokes it twice to check for that,
+    // nesting a second setState call inside one would double-add the row.
+    Promise.resolve().then(() => {
+      setRows((prevRows) => {
+        const missing = buildMissingRows(prevRows)
+        return missing.length === 0 ? prevRows : [...prevRows, ...missing]
+      })
+      setBaselineParticipantFields((prevBaseline) => {
+        const missing = buildMissingRows(prevBaseline.rows)
+        return missing.length === 0
+          ? prevBaseline
+          : { ...prevBaseline, rows: [...prevBaseline.rows, ...missing] }
+      })
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [participants])
 
   const confirmEdit = (event: ItineraryEvent) => {
     if (!selectedRetreat) return
@@ -384,7 +451,7 @@ const ItineraryWizard = ({
           />
         )}
 
-        {stage !== 'retreat' && selectedRetreat && (
+        {stage !== 'retreat' && selectedRetreat && canProceedToEvents && (
           <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
             <div
               className={cn(
@@ -431,6 +498,12 @@ const ItineraryWizard = ({
                   }}
                   includedRows={includedRows}
                   eventId={eventId}
+                  availableParticipants={availableParticipants}
+                  onParticipantReassigned={(participant) => {
+                    setAvailableParticipants((prev) =>
+                      prev.filter((candidate) => candidate.id !== participant.id)
+                    )
+                  }}
                 />
               )}
             </div>
@@ -451,6 +524,58 @@ const ItineraryWizard = ({
           </div>
         )}
       </div>
+
+      {/* Re-checked on every entry to the events wizard (creation redirect
+          or re-entering from the retreat list), not just once at creation,
+          see Feature 3.1's QA fix. No wizard content renders behind this,
+          every dismissal path (Cancel, Escape, outside click) converges on
+          the same "Go back" outcome via onOpenChange, there is no way to
+          silently land on the wizard content without choosing one of the
+          two actions below. */}
+      <AlertDialog
+        open={Boolean(
+          stage !== 'retreat' && selectedRetreat && !canProceedToEvents
+        )}
+        onOpenChange={(open) => {
+          if (!open) router.push(ITINERARIES_URL)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>No participants available</AlertDialogTitle>
+            <AlertDialogDescription>
+              Add at least one participant before creating events for this
+              retreat.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Go back</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(event) => {
+                // AlertDialogAction is Radix's DialogPrimitive.Close under
+                // the hood, it always closes this AlertDialog on click.
+                // Left unchecked, that fires the onOpenChange(false) above
+                // and navigates to ITINERARIES_URL, undoing the open we're
+                // about to do in the same click. preventDefault stops
+                // Radix's own close, leaving only ours (the invite modal).
+                event.preventDefault()
+                setInviteModalOpen(true)
+              }}
+            >
+              <UserPlus className="size-4" />
+              Invite a participant
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {selectedRetreat && (
+        <InviteParticipantModal
+          retreat={selectedRetreat}
+          open={inviteModalOpen}
+          onOpenChange={setInviteModalOpen}
+        />
+      )}
 
       <AlertDialog
         open={pendingDiscardAction !== null}

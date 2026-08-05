@@ -1,11 +1,5 @@
 import { useState } from 'react'
-import {
-  Calendar,
-  CalendarPlus,
-  MapPin,
-  Plus,
-  TriangleAlert
-} from 'lucide-react'
+import { Calendar, CalendarPlus, MapPin, Plus, TriangleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -23,8 +17,20 @@ type ItineraryWizardRetreatSectionProps = {
   onAdvanceToEvent: (retreat: Retreat) => void
 }
 
-const addOneDay = (isoDate: string) => {
+// Native <input type="date"> can report a partial value via
+// event.target.value while the user is still typing (e.g. "2026-08-0"), not
+// only "" or a complete date, depending on browser/timing. Rejecting
+// anything that doesn't already have the full YYYY-MM-DD shape avoids ever
+// constructing a Date from a fragment, on top of the isNaN guard below for
+// a well-shaped but out-of-range value (e.g. "2026-02-30").
+const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+
+const addOneDay = (isoDate: string): string | undefined => {
+  if (!ISO_DATE_PATTERN.test(isoDate)) return undefined
+
   const date = new Date(`${isoDate}T00:00:00`)
+  if (Number.isNaN(date.getTime())) return undefined
+
   date.setDate(date.getDate() + 1)
   return date.toISOString().split('T')[0]
 }
@@ -139,7 +145,7 @@ export const ItineraryWizardRetreatSection = ({
                 name="endDate"
                 type="date"
                 required
-                min={startDate ? addOneDay(startDate) : undefined}
+                min={addOneDay(startDate)}
                 value={endDate}
                 onChange={(event) => setEndDate(event.target.value)}
               />

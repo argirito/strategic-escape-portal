@@ -1,6 +1,7 @@
 import { db } from '@/db'
 import { participantsEvents, retreats, users } from '@/db/schema'
 import { asc, eq, inArray } from 'drizzle-orm'
+import { getParticipantsForRetreat } from './participantAvailability'
 
 export type Booking = Record<
   string,
@@ -23,13 +24,17 @@ export type ItineraryData = {
   bookingsByParticipant: Booking
 }
 
-export const getItineraryData = async (): Promise<ItineraryData> => {
+export const getItineraryData = async (
+  retreatId?: string
+): Promise<ItineraryData> => {
   const [retreatRows, participantRows] = await Promise.all([
     db.select().from(retreats).orderBy(asc(retreats.startDate)),
-    db
-      .select({ id: users.id, email: users.email, name: users.name })
-      .from(users)
-      .where(eq(users.role, 'participant'))
+    retreatId
+      ? getParticipantsForRetreat(retreatId)
+      : db
+          .select({ id: users.id, email: users.email, name: users.name })
+          .from(users)
+          .where(eq(users.role, 'participant'))
   ])
 
   const participantIds = participantRows.map((participant) => participant.id)
