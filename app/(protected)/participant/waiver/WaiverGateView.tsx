@@ -1,7 +1,9 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
 import { FileText } from 'lucide-react'
+import { toast } from 'sonner'
 import { acceptWaiver } from './actions'
 import { WAIVER_TEXT } from './waiverText'
 import { Button } from '@/components/ui/button'
@@ -18,14 +20,21 @@ import {
 } from '@/components/ui/dialog'
 
 export const WaiverGateView = () => {
+  const router = useRouter()
   const [open, setOpen] = useState(false)
   const [isPending, startTransition] = useTransition()
 
   const handleAccept = () => {
     startTransition(async () => {
-      // Redirects internally on success (see acceptWaiver), this component
-      // never gets a normal return to react to.
-      await acceptWaiver()
+      const result = await acceptWaiver()
+
+      if (result.status === 'error') {
+        toast.error(result.message)
+        return
+      }
+
+      setOpen(false)
+      router.push('/participant')
     })
   }
 
