@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
 import { UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 import { reassignParticipant } from '../../invite/actions'
@@ -28,6 +29,7 @@ export const ParticipantReusePicker = ({
   availableParticipants,
   onReassigned
 }: ParticipantReusePickerProps) => {
+  const router = useRouter()
   const [participantId, setParticipantId] = useState('')
   const [isPending, startTransition] = useTransition()
   const [inviteModalOpen, setInviteModalOpen] = useState(false)
@@ -49,6 +51,11 @@ export const ParticipantReusePicker = ({
       toast.success(result.message)
       setParticipantId('')
       onReassigned(participant)
+      // Same reasoning as InviteParticipantModal: participants is a plain
+      // prop in ItineraryWizard.tsx, not useState, so this delivers the
+      // just-reassigned participant into the assignment table below without
+      // a manual reload (picked up by the existing rows-sync effect there).
+      router.refresh()
     })
   }
 
