@@ -3,6 +3,7 @@ import { auth } from '@/auth'
 
 const ADMIN_PREFIX = '/admin'
 const PARTICIPANT_PREFIX = '/participant'
+const WAIVER_URL = '/participant/waiver'
 
 // First line of route protection. Defense in depth against this being
 // bypassed (e.g. CVE-2025-29927-style header spoofing) lives in
@@ -25,6 +26,24 @@ export const proxy = auth((request) => {
     session.user.role !== 'participant'
   ) {
     return NextResponse.redirect(new URL('/admin', request.url))
+  }
+
+  // Waiver gate (Feature 5): mutually exclusive with each other, so no
+  // redirect loop between them. The layout for this route group can't tell
+  // these two routes apart to apply this itself (no pathname available to a
+  // Server Component layout here), so this is the one place it's enforced;
+  // page.tsx and waiver/page.tsx each re-check independently as
+  // defense-in-depth, same reasoning as this file's own top comment.
+  if (
+    session.user.role === 'participant' &&
+    !session.user.waiverAccepted &&
+    pathname !== WAIVER_URL
+  ) {
+    return NextResponse.redirect(new URL(WAIVER_URL, request.url))
+  }
+
+  if (pathname === WAIVER_URL && session.user.waiverAccepted) {
+    return NextResponse.redirect(new URL(PARTICIPANT_PREFIX, request.url))
   }
 
   return NextResponse.next()
