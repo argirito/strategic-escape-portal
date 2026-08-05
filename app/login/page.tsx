@@ -1,3 +1,5 @@
+import { redirect } from 'next/navigation'
+import { auth } from '@/auth'
 import {
   Card,
   CardContent,
@@ -8,7 +10,19 @@ import {
 import Image from 'next/image'
 import { LoginForm } from './LoginForm'
 
-const LoginPage = () => {
+// Independent of proxy.ts: re-checks the session on every request to this
+// route so a bypassed proxy (see proxy.ts's own comment) still can't leave
+// an already-signed-in visitor stuck on the login form.
+const LoginPage = async () => {
+  const session = await auth()
+
+  if (session?.user) {
+    if (session.user.role !== 'admin') {
+      redirect('/participant')
+    }
+    redirect('/admin')
+  }
+
   return (
     <main className="flex flex-col min-h-screen items-center justify-center bg-brand-rose-300 px-4">
       <Image
