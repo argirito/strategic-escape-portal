@@ -4,6 +4,7 @@ import { auth } from '@/auth'
 const ADMIN_PREFIX = '/admin'
 const PARTICIPANT_PREFIX = '/participant'
 const WAIVER_URL = '/participant/waiver'
+const LOGIN_URL = '/login'
 
 // First line of route protection. Defense in depth against this being
 // bypassed (e.g. CVE-2025-29927-style header spoofing) lives in
@@ -13,8 +14,22 @@ export const proxy = auth((request) => {
   const { pathname } = request.nextUrl
   const session = request.auth
 
+  // Handled first, and with its own return, so the generic "no session ->
+  // /login" check below never runs for this path: once /login is in the
+  // matcher, letting that check fall through here would redirect an
+  // unauthenticated visitor from /login to /login itself.
+  if (pathname === LOGIN_URL) {
+    if (session?.user) {
+      if (session.user.role !== 'admin') {
+        return NextResponse.redirect(new URL(PARTICIPANT_PREFIX, request.url))
+      }
+      return NextResponse.redirect(new URL(ADMIN_PREFIX, request.url))
+    }
+    return NextResponse.next()
+  }
+
   if (!session?.user) {
-    return NextResponse.redirect(new URL('/login', request.url))
+    return NextResponse.redirect(new URL(LOGIN_URL, request.url))
   }
 
   if (pathname.startsWith(ADMIN_PREFIX) && session.user.role !== 'admin') {
@@ -50,5 +65,5 @@ export const proxy = auth((request) => {
 })
 
 export const config = {
-  matcher: ['/admin/:path*', '/participant/:path*']
+  matcher: ['/admin/:path*', '/participant/:path*', '/login']
 }

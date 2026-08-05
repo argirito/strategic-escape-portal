@@ -1,10 +1,5 @@
-'use client'
-
-import { useActionState } from 'react'
-import { requestMagicLink } from './actions'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { redirect } from 'next/navigation'
+import { auth } from '@/auth'
 import {
   Card,
   CardContent,
@@ -13,22 +8,20 @@ import {
   CardTitle
 } from '@/components/ui/card'
 import Image from 'next/image'
+import { LoginForm } from './LoginForm'
 
-type FormState = { message: string } | null
+// Independent of proxy.ts: re-checks the session on every request to this
+// route so a bypassed proxy (see proxy.ts's own comment) still can't leave
+// an already-signed-in visitor stuck on the login form.
+const LoginPage = async () => {
+  const session = await auth()
 
-const submitAction = async (
-  _prevState: FormState,
-  formData: FormData
-): Promise<FormState> => {
-  const email = formData.get('email')
-  if (typeof email !== 'string' || email.length === 0) {
-    return { message: 'Please enter a valid email address.' }
+  if (session?.user) {
+    if (session.user.role !== 'admin') {
+      redirect('/participant')
+    }
+    redirect('/admin')
   }
-  return requestMagicLink(email)
-}
-
-const LoginPage = () => {
-  const [state, formAction, isPending] = useActionState(submitAction, null)
 
   return (
     <main className="flex flex-col min-h-screen items-center justify-center bg-brand-rose-300 px-4">
@@ -49,29 +42,7 @@ const LoginPage = () => {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form action={formAction} className="flex flex-col gap-4">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                name="email"
-                type="email"
-                required
-                autoComplete="email"
-              />
-            </div>
-            <Button type="submit" disabled={isPending} className="w-full">
-              {isPending ? 'Sending...' : 'Send sign-in link'}
-            </Button>
-            {state?.message && (
-              <p
-                role="status"
-                className="text-center text-sm text-muted-foreground"
-              >
-                {state.message}
-              </p>
-            )}
-          </form>
+          <LoginForm />
         </CardContent>
       </Card>
     </main>
