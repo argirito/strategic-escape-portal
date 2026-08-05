@@ -13,7 +13,7 @@ const EditEventPage = async ({
   const { itineraryId, eventId } = await params
   const { step } = await searchParams
   const { retreats, participants, bookingsByParticipant } =
-    await getItineraryData()
+    await getItineraryData(itineraryId)
   const retreat = retreats.find((candidate) => candidate.id === itineraryId) ?? null
 
   const eventsResult = retreat ? await getEventsForRetreat(retreat.id) : null

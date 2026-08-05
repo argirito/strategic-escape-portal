@@ -53,6 +53,23 @@ export const getAvailableParticipants = async (
     .map(({ id, email, name }) => ({ id, email, name }))
 }
 
+// Every role: 'participant' user whose participant_profiles.retreatId is
+// exactly this retreat, for the assignment table (which must show only this
+// retreat's people, not the whole pool). Inner join, unlike
+// getAvailableParticipants's left join + exclusion above: this needs an
+// exact match, not "everyone except a set", someone with no profile row at
+// all necessarily doesn't belong to this retreat either.
+export const getParticipantsForRetreat = async (
+  retreatId: string
+): Promise<Participant[]> =>
+  db
+    .select({ id: users.id, email: users.email, name: users.name })
+    .from(users)
+    .innerJoin(participantProfiles, eq(participantProfiles.userId, users.id))
+    .where(
+      and(eq(users.role, 'participant'), eq(participantProfiles.retreatId, retreatId))
+    )
+
 // Whether this retreat already has at least one participant attached, a
 // separate question from getAvailableParticipants: a retreat can have
 // participants assigned (via Piece B's reuse picker) while the general pool
