@@ -2,6 +2,7 @@ import {
   boolean,
   date,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -76,9 +77,22 @@ export const verificationTokens = pgTable(
   ]
 )
 
-// Participant-specific data for this feature only. Retreat assignment,
-// itinerary, uploads, and waiver status live in separate tables introduced
-// by their own future specs.
+// Free-text answers for the optional intake form (Feature 5), all string,
+// all optional, no validated shape. Colocated with the jsonb column below
+// rather than in an app/ types file, participant_profiles.intakeAnswers is
+// the thing being typed.
+export type IntakeAnswers = {
+  preferredName: string
+  emergencyContact: string
+  flightInfo: string
+  specialNeeds: string
+  medicalConditions: string
+  allergies: string
+}
+
+// Participant-specific data for this feature only. Retreat assignment and
+// itinerary live in separate tables. Waiver acceptance and intake answers
+// (Feature 5) live directly on this row, uploads are a future spec.
 export const participantProfiles = pgTable('participant_profiles', {
   id: text('id')
     .primaryKey()
@@ -99,6 +113,16 @@ export const participantProfiles = pgTable('participant_profiles', {
   // of days (see ACCESS_EXPIRY_DAYS in admin/invite/actions.ts). Null until
   // then, while null, requirement 6's access-expiry check never fires.
   accessExpiresAt: timestamp('access_expires_at', { withTimezone: true }),
+  // Set once, by acceptWaiver (app/(protected)/participant/waiver/actions.ts),
+  // never cleared. waiverVersion identifies which text was accepted (a plain
+  // string tag, e.g. "v1", not a foreign key to any stored copy of the text).
+  waiverAcceptedAt: timestamp('waiver_accepted_at', { withTimezone: true }),
+  waiverVersion: text('waiver_version'),
+  // Optional, editable any number of times, see saveIntakeAnswers
+  // (app/(protected)/participant/actions.ts). intakeUpdatedAt is null until
+  // the first save, same as intakeAnswers itself.
+  intakeAnswers: jsonb('intake_answers').$type<IntakeAnswers>(),
+  intakeUpdatedAt: timestamp('intake_updated_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()
     .defaultNow(),

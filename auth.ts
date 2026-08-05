@@ -119,14 +119,24 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return true
     },
     async session({ session, user }) {
+      // Left join, not inner: admins have no participant_profiles row at
+      // all, and must still get a session (with waiverAccepted staying
+      // false, unused for that role). session: { strategy: 'database' }
+      // means this runs fresh on every request, so waiverAccepted reflects
+      // acceptWaiver's write immediately, no cache to invalidate.
       const [dbUser] = await db
-        .select({ role: users.role })
+        .select({
+          role: users.role,
+          waiverAcceptedAt: participantProfiles.waiverAcceptedAt
+        })
         .from(users)
+        .leftJoin(participantProfiles, eq(participantProfiles.userId, users.id))
         .where(eq(users.id, user.id))
         .limit(1)
 
       if (dbUser) {
         session.user.role = dbUser.role
+        session.user.waiverAccepted = Boolean(dbUser.waiverAcceptedAt)
       }
 
       return session
