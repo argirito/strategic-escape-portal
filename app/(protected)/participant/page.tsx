@@ -1,11 +1,25 @@
+import { redirect } from 'next/navigation'
 import { auth, signOut } from '@/auth'
-import { getParticipantItinerary } from './actions'
+import { getIntakeAnswers, getParticipantItinerary } from './actions'
+import { getWaiverStatus } from './waiver/actions'
+import { IntakeAccordion } from './IntakeAccordion'
 import ParticipantItineraryCard from './ParticipantItineraryCard'
 import { Button } from '@/components/ui/button'
 
 const ParticipantPage = async () => {
+  // Defense-in-depth re-check, mirrors proxy.ts's own reasoning (see that
+  // file's comment): if the waiver hasn't been accepted (proxy bypassed, or
+  // this page reached some other way), don't show the dashboard.
+  const { accepted } = await getWaiverStatus()
+  if (!accepted) {
+    redirect('/participant/waiver')
+  }
+
   const session = await auth()
-  const itinerary = await getParticipantItinerary()
+  const [itinerary, intakeAnswers] = await Promise.all([
+    getParticipantItinerary(),
+    getIntakeAnswers()
+  ])
 
   console.log('*****', itinerary)
 
@@ -32,6 +46,8 @@ const ParticipantPage = async () => {
             </Button>
           </form>
         </div>
+
+        <IntakeAccordion initialAnswers={intakeAnswers} />
 
         {itinerary.status === 'success' ? (
           <ParticipantItineraryCard

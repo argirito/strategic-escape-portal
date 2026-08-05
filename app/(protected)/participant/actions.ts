@@ -2,9 +2,24 @@
 
 import { and, eq } from 'drizzle-orm'
 import { db } from '@/db'
-import { events, participantProfiles, participantsEvents, retreats } from '@/db/schema'
+import {
+  events,
+  IntakeAnswers,
+  participantProfiles,
+  participantsEvents,
+  retreats
+} from '@/db/schema'
 import { auth } from '@/auth'
 import { Retreat } from '../admin/itinerary/types'
+
+const BLANK_INTAKE_ANSWERS: IntakeAnswers = {
+  preferredName: '',
+  emergencyContact: '',
+  flightInfo: '',
+  specialNeeds: '',
+  medicalConditions: '',
+  allergies: ''
+}
 
 export type ParticipantItineraryEvent = {
   id: string
@@ -89,3 +104,53 @@ export const getParticipantItinerary =
 
     return { status: 'success', retreat, events: itineraryEvents }
   }
+
+// Independent of getParticipantItinerary/retreat status on purpose, this is
+// the participant's own data, not tied to whether they currently have a
+// retreat assigned. Defaults every field to '' (never null) so the caller
+// always gets a fully-shaped object to seed controlled inputs with, whether
+// intakeAnswers is null (never saved) or only partially filled.
+export const getIntakeAnswers = async (): Promise<IntakeAnswers> => {
+  const session = await auth()
+  const userId = session?.user?.id
+  if (!userId || session.user.role !== 'participant') {
+    return BLANK_INTAKE_ANSWERS
+  }
+
+  const [profile] = await db
+    .select({ intakeAnswers: participantProfiles.intakeAnswers })
+    .from(participantProfiles)
+    .where(eq(participantProfiles.userId, userId))
+    .limit(1)
+
+  return { ...BLANK_INTAKE_ANSWERS, ...profile?.intakeAnswers }
+}
+
+type SaveIntakeAnswersState =
+  | { status: 'success' }
+  | { status: 'error'; message: string }
+
+// Every participant reaching this action already has a participant_profiles
+// row (see acceptWaiver's comment in waiver/actions.ts for the same
+// reasoning), so this is a plain update, no upsert needed. Repeatable any
+// number of times, no "locked after first save" behavior, per requirement 11.
+export const saveIntakeAnswers = async (
+  answers: IntakeAnswers
+): Promise<SaveIntakeAnswersState> => {
+  const session = await auth()
+  const userId = session?.user?.id
+  if (!userId || session.user.role !== 'participant') {
+    return { status: 'error', message: 'Not authorized.' }
+  }
+
+  await db
+    .update(participantProfiles)
+    .set({
+      intakeAnswers: answers,
+      intakeUpdatedAt: new Date(),
+      updatedAt: new Date()
+    })
+    .where(eq(participantProfiles.userId, userId))
+
+  return { status: 'success' }
+}
