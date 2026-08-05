@@ -11,6 +11,7 @@ import {
   AccordionTrigger
 } from '@/components/ui/accordion'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -64,41 +65,49 @@ export const IntakeAccordion = ({ initialAnswers }: IntakeAccordionProps) => {
   }
 
   return (
-    <Accordion type="single" collapsible>
-      <AccordionItem value="additional-info">
-        <AccordionTrigger>Additional info</AccordionTrigger>
-        <AccordionContent>
-          <div className="flex flex-col gap-4">
-            {FIELDS.map(({ key, label, multiline }) => (
-              <div key={key} className="flex flex-col gap-2">
-                <Label htmlFor={`intake-${key}`}>{label}</Label>
-                {multiline ? (
-                  <Textarea
-                    id={`intake-${key}`}
-                    value={answers[key]}
-                    onChange={(event) => handleChange(key, event.target.value)}
-                  />
-                ) : (
-                  <Input
-                    id={`intake-${key}`}
-                    value={answers[key]}
-                    onChange={(event) => handleChange(key, event.target.value)}
-                  />
-                )}
-              </div>
-            ))}
+    <Card>
+      <CardContent>
+        <Accordion type="single" collapsible>
+          <AccordionItem value="additional-info">
+            <AccordionTrigger>Additional info</AccordionTrigger>
+            <AccordionContent>
+              <div className="flex flex-col gap-4">
+                {FIELDS.map(({ key, label, multiline }) => (
+                  <div key={key} className="flex flex-col gap-2">
+                    <Label htmlFor={`intake-${key}`}>{label}</Label>
+                    {multiline ? (
+                      <Textarea
+                        id={`intake-${key}`}
+                        value={answers[key]}
+                        onChange={(event) =>
+                          handleChange(key, event.target.value)
+                        }
+                      />
+                    ) : (
+                      <Input
+                        id={`intake-${key}`}
+                        value={answers[key]}
+                        onChange={(event) =>
+                          handleChange(key, event.target.value)
+                        }
+                      />
+                    )}
+                  </div>
+                ))}
 
-            <Button
-              type="button"
-              className="self-start"
-              disabled={isPending}
-              onClick={handleSave}
-            >
-              {isPending ? 'Saving...' : 'Save'}
-            </Button>
-          </div>
-        </AccordionContent>
-      </AccordionItem>
-    </Accordion>
+                <Button
+                  type="button"
+                  className="self-start"
+                  disabled={isPending}
+                  onClick={handleSave}
+                >
+                  {isPending ? 'Saving...' : 'Save'}
+                </Button>
+              </div>
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
+      </CardContent>
+    </Card>
   )
 }
