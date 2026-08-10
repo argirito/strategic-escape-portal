@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { auth } from '@/auth'
 import {
@@ -9,6 +10,10 @@ import {
 } from '@/components/ui/card'
 import Image from 'next/image'
 import { LoginForm } from './LoginForm'
+
+export const metadata: Metadata = {
+  title: 'Sign in'
+}
 
 // Independent of proxy.ts: re-checks the session on every request to this
 // route so a bypassed proxy (see proxy.ts's own comment) still can't leave

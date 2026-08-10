@@ -1,15 +1,28 @@
+import type { Metadata } from 'next'
 import ItineraryWizard from '../../../../../new/ItineraryWizard'
 import { getEventsForRetreat } from '../../../../../new/actions'
 import { getAvailableParticipants } from '../../../../../new/participantAvailability'
 import { getItineraryData } from '../../../../../new/queries'
 
-const EditEventPage = async ({
-  params,
-  searchParams
-}: {
+type EditEventPageProps = {
   params: Promise<{ itineraryId: string; eventId: string }>
   searchParams: Promise<{ step?: string }>
-}) => {
+}
+
+// Dynamic for the same reason as events/new/page.tsx: distinguishes tabs
+// open for different retreats. Same duplicated-query tradeoff, accepted
+// there for the same reason.
+export const generateMetadata = async ({
+  params
+}: Pick<EditEventPageProps, 'params'>): Promise<Metadata> => {
+  const { itineraryId } = await params
+  const { retreats } = await getItineraryData(itineraryId)
+  const retreat = retreats.find((candidate) => candidate.id === itineraryId)
+
+  return { title: retreat ? `Edit event: ${retreat.name}` : 'Create itinerary' }
+}
+
+const EditEventPage = async ({ params, searchParams }: EditEventPageProps) => {
   const { itineraryId, eventId } = await params
   const { step } = await searchParams
   const { retreats, participants, bookingsByParticipant } =

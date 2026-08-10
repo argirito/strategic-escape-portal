@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import Image from 'next/image'
@@ -9,6 +10,10 @@ import {
   CardHeader,
   CardTitle
 } from '@/components/ui/card'
+
+export const metadata: Metadata = {
+  title: 'Confirm sign-in'
+}
 
 const parseUrl = (value: string): URL | null => {
   try {

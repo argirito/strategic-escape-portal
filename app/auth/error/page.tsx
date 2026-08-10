@@ -1,7 +1,12 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import Image from 'next/image'
 import { Button } from '@/components/ui/button'
 import { CardWrapper } from '@/components/card-wrapper/CardWrapper'
+
+export const metadata: Metadata = {
+  title: 'Sign-in error'
+}
 
 const ERROR_MESSAGES: Record<string, string> = {
   Verification:
