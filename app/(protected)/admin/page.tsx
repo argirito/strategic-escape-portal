@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { Info } from 'lucide-react'
 import { auth, signOut } from '@/auth'
 import { db } from '@/db'
@@ -10,6 +11,10 @@ import {
   TooltipTrigger
 } from '@/components/ui/tooltip'
 import Link from 'next/link'
+
+export const metadata: Metadata = {
+  title: 'Admin dashboard'
+}
 
 const AdminPage = async () => {
   const session = await auth()

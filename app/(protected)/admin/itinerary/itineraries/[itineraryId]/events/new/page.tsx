@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import ItineraryWizard from '../../../../new/ItineraryWizard'
 import { getEventsForRetreat } from '../../../../new/actions'
 import {
@@ -6,11 +7,28 @@ import {
 } from '../../../../new/participantAvailability'
 import { getItineraryData } from '../../../../new/queries'
 
-const NewEventPage = async ({
-  params
-}: {
+type NewEventPageProps = {
   params: Promise<{ itineraryId: string }>
-}) => {
+}
+
+// Dynamic on purpose: this route serves the same "Create Itinerary" wizard
+// for whichever retreat itineraryId resolves to, a static title wouldn't
+// distinguish two tabs open for two different retreats. Duplicates the
+// getItineraryData(itineraryId) call the page body below also makes
+// (generateMetadata and the page component are separate invocations), an
+// extra lightweight query, not deduped via React.cache() here, out of scope
+// for a titles-only change.
+export const generateMetadata = async ({
+  params
+}: NewEventPageProps): Promise<Metadata> => {
+  const { itineraryId } = await params
+  const { retreats } = await getItineraryData(itineraryId)
+  const retreat = retreats.find((candidate) => candidate.id === itineraryId)
+
+  return { title: retreat ? `New event: ${retreat.name}` : 'Create itinerary' }
+}
+
+const NewEventPage = async ({ params }: NewEventPageProps) => {
   const { itineraryId } = await params
   const { retreats, participants, bookingsByParticipant } =
     await getItineraryData(itineraryId)

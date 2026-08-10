@@ -1,7 +1,12 @@
+import type { Metadata } from 'next'
 import { asc } from 'drizzle-orm'
 import { db } from '@/db'
 import { retreats } from '@/db/schema'
 import InviteParticipantForm from './InviteParticipantForm'
+
+export const metadata: Metadata = {
+  title: 'Invite a participant'
+}
 
 const InviteParticipantPage = async ({
   searchParams
