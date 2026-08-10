@@ -1,6 +1,11 @@
+import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { getWaiverStatus } from './actions'
 import { WaiverGateView } from './WaiverGateView'
+
+export const metadata: Metadata = {
+  title: 'Accept the waiver'
+}
 
 // Defense-in-depth re-check, mirrors proxy.ts's own reasoning (see that
 // file's comment): if the waiver was already accepted (proxy bypassed, or

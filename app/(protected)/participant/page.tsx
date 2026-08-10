@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { auth, signOut } from '@/auth'
 import { getIntakeAnswers, getParticipantItinerary } from './actions'
@@ -5,6 +6,10 @@ import { getWaiverStatus } from './waiver/actions'
 import { IntakeAccordion } from './IntakeAccordion'
 import ParticipantItineraryCard from './ParticipantItineraryCard'
 import { Button } from '@/components/ui/button'
+
+export const metadata: Metadata = {
+  title: 'Your itinerary'
+}
 
 const ParticipantPage = async () => {
   // Defense-in-depth re-check, mirrors proxy.ts's own reasoning (see that
