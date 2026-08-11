@@ -44,6 +44,7 @@ const EditEventPage = async ({ params, searchParams }: EditEventPageProps) => {
   const [targetEvent] = await db
     .select({
       id: events.id,
+      retreatId: events.retreatId,
       title: events.title,
       description: events.description,
       imageUrl: events.imageUrl,
@@ -53,6 +54,17 @@ const EditEventPage = async ({ params, searchParams }: EditEventPageProps) => {
     .where(eq(events.id, eventId))
     .limit(1)
   const targetExists = Boolean(targetEvent)
+
+  // True when this event was reused via "Link event" from a different
+  // retreat (its own creating retreatId doesn't match the retreat this
+  // wizard is working on). Locks the isGroupEvent Switch in the
+  // participants step, R5's "inherited as-is" isn't just a default, the UI
+  // must not let it be silently contradicted. A copied event never hits
+  // this, it gets a brand new events row with retreatId already set to the
+  // current retreat.
+  const initialIsGroupEventLocked = Boolean(
+    retreat && targetEvent && targetEvent.retreatId !== retreat.id
+  )
 
   // A just-linked event legitimately isn't in initialEvents yet for the
   // same reason as above (no bookings in this retreat until the first
@@ -109,6 +121,11 @@ const EditEventPage = async ({ params, searchParams }: EditEventPageProps) => {
       // an admin from fixing a typo on an event that already has people on
       // it.
       initialCanProceedToEvents={true}
+      // The reuse panel only makes sense when creating a brand-new event
+      // (see ItineraryWizardEventSection.tsx), never while editing one that
+      // already exists.
+      initialReusableEvents={[]}
+      initialIsGroupEventLocked={initialIsGroupEventLocked}
     />
   )
 }

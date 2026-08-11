@@ -21,6 +21,7 @@ import {
   ItineraryEvent,
   Participant,
   ParticipantRow,
+  ReusableEvent,
   Retreat,
   Stage
 } from '../types'
@@ -90,7 +91,9 @@ const ItineraryWizard = ({
   initialEventId,
   initialEvents,
   initialAvailableParticipants,
-  initialCanProceedToEvents
+  initialCanProceedToEvents,
+  initialReusableEvents,
+  initialIsGroupEventLocked
 }: {
   retreats: Retreat[]
   participants: Participant[]
@@ -101,6 +104,8 @@ const ItineraryWizard = ({
   initialEvents: ItineraryEvent[]
   initialAvailableParticipants: Participant[]
   initialCanProceedToEvents: boolean
+  initialReusableEvents: ReusableEvent[]
+  initialIsGroupEventLocked: boolean
 }) => {
   const router = useRouter()
 
@@ -119,6 +124,10 @@ const ItineraryWizard = ({
   const selectedRetreat = initialRetreat
   const eventId = initialEventId
   const canProceedToEvents = initialCanProceedToEvents
+  // Whether isGroupEvent is inherited from a linked event and must not be
+  // changed (R5 of the event reuse feature: "inherited as-is"). Same plain
+  // read reasoning as the other initial* values above.
+  const isGroupEventLocked = initialIsGroupEventLocked
 
   const editingEvent = eventId
     ? (initialEvents.find((event) => event.id === eventId) ?? null)
@@ -184,6 +193,11 @@ const ItineraryWizard = ({
   const [deleteTargetEvent, setDeleteTargetEvent] =
     useState<ItineraryEvent | null>(null)
   const [inviteModalOpen, setInviteModalOpen] = useState(false)
+  // Set when "Create a copy" prefills the event details form from a source
+  // event (see handleReuseEvent below), so the Next button can require the
+  // title to actually change before proceeding (R6: a copy needs a title
+  // distinct from the original, validated in the UI only).
+  const [copySourceTitle, setCopySourceTitle] = useState<string | null>(null)
 
   const includedRows = rows.filter((row) => !row.excluded)
 
@@ -382,6 +396,35 @@ const ItineraryWizard = ({
     setEvents((prev) => prev.filter((event) => event.id !== target.id))
   }
 
+  // "Link event" skips createEvent() entirely and jumps straight to the
+  // assign step using the existing eventId, no new events row is created
+  // (R5). Everything that step needs (title/description/isGroupEvent) comes
+  // from that route's own data loading (edit/page.tsx resolves the event
+  // directly by id and, if it isn't in this retreat's list yet, synthesizes
+  // an entry from it), not from anything carried over in this mount's state.
+  //
+  // "Create a copy" stays on this same mount and step: prefills the
+  // existing Event details form with the source event's fields (R6),
+  // isGroupEvent included so it defaults to the original's value but stays
+  // editable via the participants step's own Switch, exactly like a
+  // brand-new event's would be. imageUrl is copied as the same string
+  // as-is, no new Blob object, this codebase has no image upload
+  // integration to duplicate yet (R9, scoped down for that reason).
+  const handleReuseEvent = (event: ReusableEvent, mode: 'link' | 'copy') => {
+    if (!selectedRetreat) return
+
+    if (mode === 'link') {
+      router.push(eventEditUrl(selectedRetreat.id, event.id, 'assign'))
+      return
+    }
+
+    setTitle(event.title)
+    setDescription(event.description)
+    setImageUrl(event.imageUrl ?? '')
+    setIsGroupEvent(event.isGroupEvent)
+    setCopySourceTitle(event.title)
+  }
+
   const handleBack = () => {
     if (stage === 'event') {
       router.push(ITINERARIES_URL)
@@ -474,6 +517,9 @@ const ItineraryWizard = ({
                   onEventCreated={(id) => {
                     router.push(eventEditUrl(selectedRetreat.id, id, 'assign'))
                   }}
+                  initialReusableEvents={initialReusableEvents}
+                  onReuse={handleReuseEvent}
+                  copySourceTitle={copySourceTitle}
                 />
               )}
 
@@ -504,6 +550,7 @@ const ItineraryWizard = ({
                       prev.filter((candidate) => candidate.id !== participant.id)
                     )
                   }}
+                  isGroupEventLocked={isGroupEventLocked}
                 />
               )}
             </div>

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import ItineraryWizard from '../../../../new/ItineraryWizard'
-import { getEventsForRetreat } from '../../../../new/actions'
+import { getEventsForRetreat, getReusableEvents } from '../../../../new/actions'
 import {
   getAvailableParticipants,
   hasAssignedParticipant
@@ -52,6 +52,12 @@ const NewEventPage = async ({ params }: NewEventPageProps) => {
   const initialCanProceedToEvents =
     initialAvailableParticipants.length > 0 || alreadyHasParticipant
 
+  const reusableEventsResult = retreat
+    ? await getReusableEvents('this-retreat', retreat.id)
+    : null
+  const initialReusableEvents =
+    reusableEventsResult?.status === 'success' ? reusableEventsResult.events : []
+
   return (
     <ItineraryWizard
       retreats={retreats}
@@ -63,6 +69,8 @@ const NewEventPage = async ({ params }: NewEventPageProps) => {
       initialEvents={initialEvents}
       initialAvailableParticipants={initialAvailableParticipants}
       initialCanProceedToEvents={initialCanProceedToEvents}
+      initialReusableEvents={initialReusableEvents}
+      initialIsGroupEventLocked={false}
     />
   )
 }
