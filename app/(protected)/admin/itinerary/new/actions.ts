@@ -4,7 +4,12 @@ import { and, eq, inArray, ne, or, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { events, participantsEvents, retreats } from '@/db/schema'
 import { auth } from '@/auth'
-import { EventAssignment, ItineraryEvent } from '../types'
+import {
+  EventAssignment,
+  EventReuseFilter,
+  ItineraryEvent,
+  ReusableEvent
+} from '../types'
 import { getParticipantsForRetreat } from './participantAvailability'
 
 type Retreat = {
@@ -412,4 +417,58 @@ export const getEventAssignments = async (
   }))
 
   return { status: 'success', assignments }
+}
+
+type GetReusableEventsState =
+  | { status: 'success'; events: ReusableEvent[] }
+  | { status: 'error'; message: string }
+
+// The retreat joined here is always the event's own creating retreat
+// (events.retreatId), unrelated to the retreatId-membership question
+// getEventsForRetreat deals with above, this is purely "where did this
+// reusable event originally come from", for the reuse panel's display.
+export const getReusableEvents = async (
+  filter: EventReuseFilter,
+  currentRetreatId: string
+): Promise<GetReusableEventsState> => {
+  const session = await auth()
+  if (!session?.user || session.user.role !== 'admin') {
+    return { status: 'error', message: 'Not authorized.' }
+  }
+
+  const query = db
+    .select({
+      id: events.id,
+      title: events.title,
+      description: events.description,
+      imageUrl: events.imageUrl,
+      isGroupEvent: events.isGroupEvent,
+      retreatId: retreats.id,
+      retreatName: retreats.name,
+      retreatStartDate: retreats.startDate,
+      retreatEndDate: retreats.endDate
+    })
+    .from(events)
+    .innerJoin(retreats, eq(events.retreatId, retreats.id))
+
+  const rows =
+    filter === 'this-retreat'
+      ? await query.where(eq(events.retreatId, currentRetreatId))
+      : await query
+
+  const reusableEvents: ReusableEvent[] = rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    imageUrl: row.imageUrl,
+    isGroupEvent: row.isGroupEvent,
+    retreat: {
+      id: row.retreatId,
+      name: row.retreatName,
+      startDate: row.retreatStartDate,
+      endDate: row.retreatEndDate
+    }
+  }))
+
+  return { status: 'success', events: reusableEvents }
 }
