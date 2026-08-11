@@ -1,12 +1,16 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { Copy } from 'lucide-react'
+import { Copy, Info } from 'lucide-react'
 import { getReusableEvents } from './actions'
 import { EventReuseFilter, ReusableEvent, Retreat } from '../types'
-import { EventReuseConfirmDialog } from './EventReuseConfirmDialog'
 import { CardWrapper } from '@/components/card-wrapper/CardWrapper'
 import { Button } from '@/components/ui/button'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger
+} from '@/components/ui/tooltip'
 
 type EventReusePickerProps = {
   currentRetreat: Retreat
@@ -25,9 +29,6 @@ export const EventReusePicker = ({
   const [filter, setFilter] = useState<EventReuseFilter>('this-retreat')
   const [events, setEvents] = useState<ReusableEvent[]>(initialEvents)
   const [isPending, startTransition] = useTransition()
-  const [selectedEvent, setSelectedEvent] = useState<ReusableEvent | null>(
-    null
-  )
 
   const handleFilterChange = (next: EventReuseFilter) => {
     setFilter(next)
@@ -79,7 +80,7 @@ export const EventReusePicker = ({
             {events.map((event) => (
               <div
                 key={event.id}
-                className="flex items-start justify-between gap-2 rounded-md border p-3"
+                className="flex flex-col gap-3 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0">
                   <p className="truncate font-medium">
@@ -92,31 +93,43 @@ export const EventReusePicker = ({
                     </p>
                   )}
                 </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setSelectedEvent(event)}
-                >
-                  Reuse
-                </Button>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => onReuse(event, 'copy')}
+                  >
+                    Create a copy
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => onReuse(event, 'link')}
+                  >
+                    Link event
+                  </Button>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span
+                        tabIndex={0}
+                        className="inline-flex cursor-help text-muted-foreground"
+                      >
+                        <Info className="size-4" />
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-64">
+                      Link keeps this the same event everywhere it appears.
+                      Create a copy makes an independent event you can edit
+                      separately from the original.
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
               </div>
             ))}
           </div>
         )}
       </div>
-
-      <EventReuseConfirmDialog
-        event={selectedEvent}
-        onOpenChange={(open) => {
-          if (!open) setSelectedEvent(null)
-        }}
-        onConfirm={(mode) => {
-          if (!selectedEvent) return
-          onReuse(selectedEvent, mode)
-          setSelectedEvent(null)
-        }}
-      />
     </CardWrapper>
   )
 }
