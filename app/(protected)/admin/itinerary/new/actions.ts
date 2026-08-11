@@ -1,10 +1,11 @@
 'use server'
 
-import { and, eq, ne, sql } from 'drizzle-orm'
+import { and, eq, inArray, ne, or, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { events, participantsEvents, retreats } from '@/db/schema'
 import { auth } from '@/auth'
 import { EventAssignment, ItineraryEvent } from '../types'
+import { getParticipantsForRetreat } from './participantAvailability'
 
 type Retreat = {
   id: string
@@ -286,6 +287,32 @@ export const getEventsForRetreat = async (
     return { status: 'error', message: 'Not authorized.' }
   }
 
+  const participantIds = (await getParticipantsForRetreat(retreatId)).map(
+    (participant) => participant.id
+  )
+
+  // events.retreatId alone used to be "the" answer to "does this event
+  // belong to this retreat", but it's a single FK, it can't represent an
+  // event appearing in more than one retreat. Event reuse's "link" flow
+  // creates participants_events rows for this retreat's own participants
+  // against an eventId whose own retreatId still points at whichever
+  // retreat originally created it, so that alone would make a linked event
+  // invisible here. An event is in scope for this retreat if it either owns
+  // this retreatId, or has at least one booking for a participant currently
+  // assigned to this retreat.
+  const linkedEventRows = participantIds.length
+    ? await db
+        .selectDistinct({ eventId: participantsEvents.eventId })
+        .from(participantsEvents)
+        .where(inArray(participantsEvents.participantId, participantIds))
+    : []
+  const linkedEventIds = linkedEventRows.map((row) => row.eventId)
+
+  const scopeConditions = [eq(events.retreatId, retreatId)]
+  if (linkedEventIds.length > 0) {
+    scopeConditions.push(inArray(events.id, linkedEventIds))
+  }
+
   const rows = await db
     .select({
       eventId: events.id,
@@ -297,8 +324,20 @@ export const getEventsForRetreat = async (
       end: participantsEvents.endDatetime
     })
     .from(events)
-    .leftJoin(participantsEvents, eq(participantsEvents.eventId, events.id))
-    .where(eq(events.retreatId, retreatId))
+    // Joined bookings are restricted to this retreat's own participants too,
+    // not just any booking of the event globally: a linked event's day/time
+    // shown here must reflect this retreat's own occurrence, not bleed in
+    // an unrelated occurrence scheduled for a different retreat.
+    .leftJoin(
+      participantsEvents,
+      and(
+        eq(participantsEvents.eventId, events.id),
+        participantIds.length
+          ? inArray(participantsEvents.participantId, participantIds)
+          : sql`false`
+      )
+    )
+    .where(or(...scopeConditions))
 
   // Grouped in JS by eventId, same style already used for
   // bookingsByParticipant in queries.ts, rather than a SQL aggregate. An

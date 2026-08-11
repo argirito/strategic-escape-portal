@@ -73,6 +73,15 @@ export const getParticipantItinerary =
       return { status: 'no-retreat' }
     }
 
+    // No events.retreatId filter here: the inner join to participantsEvents
+    // already scopes this to the participant's own bookings, which is
+    // authoritative on its own. Filtering by events.retreatId on top used to
+    // be redundant (every one of this participant's own bookings was
+    // naturally for events created in their retreat anyway), but became
+    // actively wrong once event reuse's "link" flow lets a booking exist
+    // for an event whose own retreatId still points at a different retreat,
+    // that extra filter would hide a linked event from the very participant
+    // it was scheduled for.
     const rows = await db
       .select({
         id: events.id,
@@ -90,7 +99,6 @@ export const getParticipantItinerary =
           eq(participantsEvents.participantId, userId)
         )
       )
-      .where(eq(events.retreatId, retreat.id))
 
     const itineraryEvents: ParticipantItineraryEvent[] = rows.map((row) => ({
       id: row.id,
