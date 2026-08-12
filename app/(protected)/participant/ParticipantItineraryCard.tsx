@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { CalendarDays } from 'lucide-react'
 import { CardWrapper } from '@/components/card-wrapper/CardWrapper'
+import { EventContentView } from '@/components/event-content/EventContentView'
 import { RetreatDayTabs } from '../admin/itinerary/new/RetreatDayTabs'
 import { Retreat } from '../admin/itinerary/types'
 import { ParticipantItineraryEvent } from './actions'
@@ -64,16 +65,22 @@ const ParticipantItineraryCard = ({
             </p>
           ) : (
             dayEvents.map((event) => (
-              <div key={event.id} className="rounded-md border p-3">
-                <p className="font-medium">
-                  {event.title} {event.isGroupEvent ? '(Group event)' : ''}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {event.description}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {event.startTime} - {event.endTime}
-                </p>
+              <div key={event.id} className="flex flex-col gap-3 rounded-md border p-3">
+                <div>
+                  <p className="font-medium">
+                    {event.title} {event.isGroupEvent ? '(Group event)' : ''}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {event.startTime} - {event.endTime}
+                  </p>
+                </div>
+                {/* Always expanded, no Dialog, requirement 21: unlike the
+                    admin view (a click opens EventContentDialog), the
+                    participant sees cover + content directly in the card. */}
+                <EventContentView
+                  description={event.description}
+                  imageUrl={event.imageUrl}
+                />
               </div>
             ))
           )}
