@@ -46,11 +46,31 @@ export const ItineraryPreviewCard = ({
   // participants_events row, see getEventsForRetreat), both are still
   // checked explicitly so the intent reads clearly on its own rather than
   // relying on that relationship. A title-only event that never reached a
-  // successful participants-step save doesn't appear at all.
+  // successful participants-step save doesn't appear at all here, see
+  // activeUnscheduledEvent below for why it still needs to be reachable.
   const scheduledEvents = events.filter(
     (event) => event.day !== null && event.assignmentCount > 0
   )
   const dayEvents = scheduledEvents.filter((event) => event.day === selectedDay)
+
+  // A brand-new event (just created, or just linked via reuse) has no day
+  // and no assignments yet the first time it reaches the participants step,
+  // so it's excluded from scheduledEvents above by design, it isn't
+  // scheduled anywhere yet. But that's also the only event this card's
+  // Cancel editing action could reach, and without a card to put that
+  // action on, pressing Back from the participants step (which keeps
+  // eventId, just moves the step) left it with no way back to the reuse
+  // picker short of leaving the wizard entirely. Surfaced as its own
+  // one-off row, independent of the day tabs, since it doesn't have a day
+  // to file it under, isOnParticipantsStep keeps it from also appearing
+  // while filling in the event's own details.
+  const activeUnscheduledEvent =
+    isOnParticipantsStep && activeEventId
+      ? (events.find(
+          (event) =>
+            event.id === activeEventId && !scheduledEvents.includes(event)
+        ) ?? null)
+      : null
 
   const renderEvent = (event: ItineraryEvent) => {
     const isActive = event.id === activeEventId
@@ -67,9 +87,13 @@ export const ItineraryPreviewCard = ({
           <p className="truncate font-medium">
             {event.title} {event.isGroupEvent ? '(Group event)' : ''}{' '}
           </p>
-          <p className="text-sm text-muted-foreground">
-            {event.startTime} - {event.endTime}
-          </p>
+          {event.startTime && event.endTime ? (
+            <p className="text-sm text-muted-foreground">
+              {event.startTime} - {event.endTime}
+            </p>
+          ) : (
+            <p className="text-sm text-muted-foreground">Not saved yet</p>
+          )}
         </div>
 
         {(onEditClick || onCancelEditClick || onDeleteClick) && (
@@ -134,6 +158,15 @@ export const ItineraryPreviewCard = ({
       }
     >
       <div className="flex flex-col gap-4">
+        {activeUnscheduledEvent && (
+          <div className="flex flex-col gap-2">
+            <p className="text-sm font-medium text-muted-foreground">
+              Currently editing
+            </p>
+            {renderEvent(activeUnscheduledEvent)}
+          </div>
+        )}
+
         <RetreatDayTabs
           retreat={retreat}
           selectedDay={selectedDay}
