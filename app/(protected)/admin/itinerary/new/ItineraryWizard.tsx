@@ -456,7 +456,13 @@ const ItineraryWizard = ({
             <div
               className={cn(
                 'flex-1',
-                stage === 'participants' ? 'lg:max-w-3xl' : 'lg:max-w-xl'
+                // 'event' gets the same width as 'participants' now that it
+                // hosts the Tiptap editor + cover upload, not just the
+                // narrow title/description form these widths were tuned
+                // for originally.
+                stage === 'event' || stage === 'participants'
+                  ? 'lg:max-w-3xl'
+                  : 'lg:max-w-xl'
               )}
             >
               {stage === 'event' && (

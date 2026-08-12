@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { CalendarDays } from 'lucide-react'
 import { CardWrapper } from '@/components/card-wrapper/CardWrapper'
+import { EventContentDialog } from '@/components/event-content/EventContentDialog'
 import { RetreatDayTabs } from '../admin/itinerary/new/RetreatDayTabs'
 import { Retreat } from '../admin/itinerary/types'
 import { ParticipantItineraryEvent } from './actions'
@@ -33,6 +34,11 @@ const ParticipantItineraryCard = ({
   const [selectedDay, setSelectedDay] = useState(() =>
     defaultSelectedDay(retreat)
   )
+  // Same pattern as ItineraryPreviewCard.tsx on the admin side: a click on
+  // the collapsed row opens the full content in EventContentDialog, its
+  // built-in close button doubles as "go back" on mobile.
+  const [contentEvent, setContentEvent] =
+    useState<ParticipantItineraryEvent | null>(null)
 
   const dayEvents = events.filter((event) => event.day === selectedDay)
 
@@ -64,12 +70,20 @@ const ParticipantItineraryCard = ({
             </p>
           ) : (
             dayEvents.map((event) => (
-              <div key={event.id} className="rounded-md border p-3">
+              <div
+                key={event.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => setContentEvent(event)}
+                onKeyDown={(keyboardEvent) => {
+                  if (keyboardEvent.key === 'Enter' || keyboardEvent.key === ' ') {
+                    setContentEvent(event)
+                  }
+                }}
+                className="cursor-pointer rounded-md border p-3"
+              >
                 <p className="font-medium">
                   {event.title} {event.isGroupEvent ? '(Group event)' : ''}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {event.description}
                 </p>
                 <p className="text-sm text-muted-foreground">
                   {event.startTime} - {event.endTime}
@@ -79,6 +93,13 @@ const ParticipantItineraryCard = ({
           )}
         </div>
       </div>
+
+      <EventContentDialog
+        event={contentEvent}
+        onOpenChange={(open) => {
+          if (!open) setContentEvent(null)
+        }}
+      />
     </CardWrapper>
   )
 }

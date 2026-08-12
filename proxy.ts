@@ -5,6 +5,7 @@ const ADMIN_PREFIX = '/admin'
 const PARTICIPANT_PREFIX = '/participant'
 const WAIVER_URL = '/participant/waiver'
 const LOGIN_URL = '/login'
+const BLOB_UPLOAD_URL = '/api/blob/upload'
 
 // First line of route protection. Defense in depth against this being
 // bypassed (e.g. CVE-2025-29927-style header spoofing) lives in
@@ -36,6 +37,17 @@ export const proxy = auth((request) => {
     return NextResponse.redirect(new URL('/participant', request.url))
   }
 
+  // Defense in depth for the Blob upload API route (Feature 9): a page
+  // redirect wouldn't make sense to the fetch() caller that hits this route,
+  // so a plain 403 instead of ADMIN_PREFIX's redirect above. This is only
+  // the first line either way, app/api/blob/upload/route.ts has its own
+  // independent session/role check in onBeforeGenerateToken, the one that
+  // actually matters: this route isn't wrapped by any Server Component
+  // layout the way page routes are, so it can't rely on that second layer.
+  if (pathname === BLOB_UPLOAD_URL && session.user.role !== 'admin') {
+    return NextResponse.json({ error: 'Not authorized.' }, { status: 403 })
+  }
+
   if (
     pathname.startsWith(PARTICIPANT_PREFIX) &&
     session.user.role !== 'participant'
@@ -65,5 +77,13 @@ export const proxy = auth((request) => {
 })
 
 export const config = {
-  matcher: ['/admin/:path*', '/participant/:path*', '/login']
+  // Next.js requires this array to be statically analyzable string
+  // literals, not a reference to the BLOB_UPLOAD_URL constant above (build
+  // fails otherwise), kept in sync with it by hand.
+  matcher: [
+    '/admin/:path*',
+    '/participant/:path*',
+    '/login',
+    '/api/blob/upload'
+  ]
 }
