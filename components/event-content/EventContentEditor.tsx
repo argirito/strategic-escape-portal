@@ -127,14 +127,21 @@ export const EventContentEditor = ({ value, onChange }: EventContentEditorProps)
 
   const imageLimitReached = countContentImages() >= MAX_CONTENT_IMAGES
 
-  // Every toolbar button below needs this: without it, mousedown on the
-  // button blurs the ProseMirror contentEditable before the click's command
-  // runs, and .focus() in the chain doesn't reliably restore the exact
-  // prior selection in time, the well-known Tiptap+React "needs two clicks"
-  // symptom. Preventing the mousedown's default keeps the editor focused
-  // the whole time, so the command applies to the right place on the first
-  // click.
-  const preventBlur = (event: React.MouseEvent) => event.preventDefault()
+  // Every formatting button below runs its command from onMouseDown itself,
+  // not onClick. preventDefault() alone (leaving the command in onClick)
+  // stops the *default* blur, but there's still a gap between mousedown and
+  // click for something to shift the selection before the command runs,
+  // and that gap is exactly where toggleHeading (a node-level swap, unlike
+  // a mark toggle on a collapsed cursor) turned out to still misfire even
+  // after preventDefault fixed Bold/Italic. Running the command directly in
+  // onMouseDown, right after preventDefault(), closes that gap completely:
+  // the editor never loses focus and the command applies to the exact
+  // selection that was already there, in one step, for every button.
+  const runCommand =
+    (command: () => void) => (event: React.MouseEvent) => {
+      event.preventDefault()
+      command()
+    }
 
   return (
     <div className="flex flex-col">
@@ -146,8 +153,9 @@ export const EventContentEditor = ({ value, onChange }: EventContentEditorProps)
               variant={editorState?.isBold ? 'default' : 'ghost'}
               size="icon-sm"
               aria-label="Bold"
-              onMouseDown={preventBlur}
-              onClick={() => editor.chain().focus().toggleBold().run()}
+              onMouseDown={runCommand(() =>
+                editor.chain().focus().toggleBold().run()
+              )}
             >
               <Bold className="size-4" />
             </Button>
@@ -162,8 +170,9 @@ export const EventContentEditor = ({ value, onChange }: EventContentEditorProps)
               variant={editorState?.isItalic ? 'default' : 'ghost'}
               size="icon-sm"
               aria-label="Italic"
-              onMouseDown={preventBlur}
-              onClick={() => editor.chain().focus().toggleItalic().run()}
+              onMouseDown={runCommand(() =>
+                editor.chain().focus().toggleItalic().run()
+              )}
             >
               <Italic className="size-4" />
             </Button>
@@ -178,10 +187,9 @@ export const EventContentEditor = ({ value, onChange }: EventContentEditorProps)
               variant={editorState?.isHeading2 ? 'default' : 'ghost'}
               size="icon-sm"
               aria-label="Heading 2"
-              onMouseDown={preventBlur}
-              onClick={() =>
+              onMouseDown={runCommand(() =>
                 editor.chain().focus().toggleHeading({ level: 2 }).run()
-              }
+              )}
             >
               <Heading2 className="size-4" />
             </Button>
@@ -196,10 +204,9 @@ export const EventContentEditor = ({ value, onChange }: EventContentEditorProps)
               variant={editorState?.isHeading3 ? 'default' : 'ghost'}
               size="icon-sm"
               aria-label="Heading 3"
-              onMouseDown={preventBlur}
-              onClick={() =>
+              onMouseDown={runCommand(() =>
                 editor.chain().focus().toggleHeading({ level: 3 }).run()
-              }
+              )}
             >
               <Heading3 className="size-4" />
             </Button>
@@ -214,8 +221,9 @@ export const EventContentEditor = ({ value, onChange }: EventContentEditorProps)
               variant={editorState?.isParagraph ? 'default' : 'ghost'}
               size="icon-sm"
               aria-label="Normal paragraph"
-              onMouseDown={preventBlur}
-              onClick={() => editor.chain().focus().setParagraph().run()}
+              onMouseDown={runCommand(() =>
+                editor.chain().focus().setParagraph().run()
+              )}
             >
               <Pilcrow className="size-4" />
             </Button>
@@ -233,7 +241,7 @@ export const EventContentEditor = ({ value, onChange }: EventContentEditorProps)
               size="icon-sm"
               aria-label="Insert image"
               disabled={isUploading || imageLimitReached}
-              onMouseDown={preventBlur}
+              onMouseDown={(event) => event.preventDefault()}
               onClick={handleInsertImageClick}
             >
               <ImagePlus className={cn('size-4', isUploading && 'animate-pulse')} />
