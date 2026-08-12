@@ -76,12 +76,16 @@ export const EventReusePicker = ({
             No events to reuse yet.
           </p>
         ) : (
-          <div className="flex flex-col gap-2">
+          <div className="flex max-h-[70vh] flex-col gap-2 overflow-y-auto">
             {events.map((event) => (
-              <div
-                key={event.id}
-                className="flex flex-col gap-3 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between"
-              >
+              // Always stacked, never sm:flex-row: this card renders inside
+              // a fixed lg:w-80 column now (ItineraryWizardEventSection.tsx),
+              // not the full content width, sm: responds to the viewport,
+              // not this column, so at any normal desktop width it used to
+              // switch to a row layout that had nowhere near enough room,
+              // wrapping the title character by character under the
+              // buttons.
+              <div key={event.id} className="flex flex-col gap-3 rounded-md border p-3">
                 <div className="min-w-0">
                   <p className="truncate font-medium">
                     {event.title} {event.isGroupEvent ? '(Group event)' : ''}
@@ -93,7 +97,7 @@ export const EventReusePicker = ({
                     </p>
                   )}
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     type="button"
                     size="sm"
