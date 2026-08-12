@@ -33,8 +33,18 @@ type EventContentDialogProps = {
 // sits inside the default p-4 padding, which this dialog doesn't have
 // (p-0, so the cover can bleed edge-to-edge like a Notion page cover). A
 // custom close button is rendered as a direct child of DialogContent
-// instead, positioned against the dialog's own fixed box (not a local
-// wrapper), so it lands correctly whether or not a cover renders above it.
+// instead, positioned against the dialog's own fixed box, as a sibling of
+// the scrollable wrapper below (not inside it), so it stays pinned in place
+// while the cover/content scroll underneath it.
+//
+// Mobile is edge-to-edge full screen (DialogContent's own fixed/centered/
+// max-width base classes all get cancelled below sm:), desktop is a
+// centered card. The sm:max-w-4xl here has to be repeated with the same
+// "sm:" prefix as the base DialogContent's own sm:max-w-sm: twMerge only
+// dedupes classes within the same variant, an unprefixed max-w-4xl doesn't
+// touch a sm:-prefixed rule, so the base class was winning the cascade at
+// every desktop width and the dialog stayed stuck at 24rem regardless of
+// what unprefixed max-w-* was passed in.
 export const EventContentDialog = ({
   event,
   onOpenChange
@@ -43,26 +53,31 @@ export const EventContentDialog = ({
     <Dialog open={event !== null} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="max-h-[85vh] max-w-4xl gap-0 overflow-y-auto p-0"
+        className="inset-0 max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-none p-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[85vh] sm:max-w-4xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl"
       >
         {event && (
           <>
-            <EventCoverBanner imageUrl={event.imageUrl} className="rounded-t-xl" />
             <DialogClose asChild>
               <Button
                 variant="ghost"
                 size="icon-sm"
                 aria-label="Close"
-                className="absolute top-2 right-2 bg-background/80 backdrop-blur-sm hover:bg-background"
+                className="absolute top-2 right-2 z-10 bg-background/80 backdrop-blur-sm hover:bg-background"
               >
                 <XIcon className="size-4" />
               </Button>
             </DialogClose>
-            <div className="flex flex-col gap-4 p-4">
-              <DialogHeader>
-                <DialogTitle>{event.title}</DialogTitle>
-              </DialogHeader>
-              <EventContentView description={event.description} />
+            <div className="min-h-0 overflow-y-auto">
+              <EventCoverBanner
+                imageUrl={event.imageUrl}
+                className="sm:rounded-t-xl"
+              />
+              <div className="flex flex-col gap-4 p-4">
+                <DialogHeader>
+                  <DialogTitle>{event.title}</DialogTitle>
+                </DialogHeader>
+                <EventContentView description={event.description} />
+              </div>
             </div>
           </>
         )}
