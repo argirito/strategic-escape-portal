@@ -68,11 +68,20 @@ const blankParticipantFields = (participants: Participant[]) => ({
 const ITINERARIES_URL = '/admin/itinerary/itineraries'
 const newEventUrl = (retreatId: string) =>
   `${ITINERARIES_URL}/${retreatId}/events/new`
+// linked communicates "this event was reached via Link event" explicitly,
+// rather than edit/page.tsx trying to reconstruct that from events.retreatId
+// vs the current retreat (which only holds for a cross-retreat link, a
+// same-retreat link has retreatId === retreat.id and looks identical to a
+// native event without this). Every call below that continues editing the
+// same already-linked event forwards isGroupEventLocked back in here so the
+// lock survives Back/Next round trips within one continuous edit session.
 const eventEditUrl = (
   retreatId: string,
   eventId: string,
-  step: 'details' | 'assign'
-) => `${ITINERARIES_URL}/${retreatId}/events/${eventId}/edit?step=${step}`
+  step: 'details' | 'assign',
+  linked?: boolean
+) =>
+  `${ITINERARIES_URL}/${retreatId}/events/${eventId}/edit?step=${step}${linked ? '&linked=1' : ''}`
 
 // A pending confirmation for the "discard unsaved changes?" dialog, shared by
 // two triggers: clicking edit on a different event, and clicking cancel on
@@ -414,7 +423,7 @@ const ItineraryWizard = ({
     if (!selectedRetreat) return
 
     if (mode === 'link') {
-      router.push(eventEditUrl(selectedRetreat.id, event.id, 'assign'))
+      router.push(eventEditUrl(selectedRetreat.id, event.id, 'assign', true))
       return
     }
 
@@ -432,7 +441,9 @@ const ItineraryWizard = ({
     }
     if (stage === 'participants') {
       if (!selectedRetreat || !eventId) return
-      router.push(eventEditUrl(selectedRetreat.id, eventId, 'details'))
+      router.push(
+        eventEditUrl(selectedRetreat.id, eventId, 'details', isGroupEventLocked)
+      )
       return
     }
   }
@@ -515,7 +526,9 @@ const ItineraryWizard = ({
                   successMessage={successMessage}
                   setSuccessMessage={setSuccessMessage}
                   onEventCreated={(id) => {
-                    router.push(eventEditUrl(selectedRetreat.id, id, 'assign'))
+                    router.push(
+                      eventEditUrl(selectedRetreat.id, id, 'assign', isGroupEventLocked)
+                    )
                   }}
                   initialReusableEvents={initialReusableEvents}
                   onReuse={handleReuseEvent}

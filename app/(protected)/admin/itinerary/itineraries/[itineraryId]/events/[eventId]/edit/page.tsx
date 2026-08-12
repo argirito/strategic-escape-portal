@@ -9,7 +9,7 @@ import { getItineraryData } from '../../../../../new/queries'
 
 type EditEventPageProps = {
   params: Promise<{ itineraryId: string; eventId: string }>
-  searchParams: Promise<{ step?: string }>
+  searchParams: Promise<{ step?: string; linked?: string }>
 }
 
 // Dynamic for the same reason as events/new/page.tsx: distinguishes tabs
@@ -27,7 +27,7 @@ export const generateMetadata = async ({
 
 const EditEventPage = async ({ params, searchParams }: EditEventPageProps) => {
   const { itineraryId, eventId } = await params
-  const { step } = await searchParams
+  const { step, linked } = await searchParams
   const { retreats, participants, bookingsByParticipant } =
     await getItineraryData(itineraryId)
   const retreat = retreats.find((candidate) => candidate.id === itineraryId) ?? null
@@ -55,15 +55,23 @@ const EditEventPage = async ({ params, searchParams }: EditEventPageProps) => {
     .limit(1)
   const targetExists = Boolean(targetEvent)
 
-  // True when this event was reused via "Link event" from a different
-  // retreat (its own creating retreatId doesn't match the retreat this
-  // wizard is working on). Locks the isGroupEvent Switch in the
-  // participants step, R5's "inherited as-is" isn't just a default, the UI
-  // must not let it be silently contradicted. A copied event never hits
-  // this, it gets a brand new events row with retreatId already set to the
-  // current retreat.
+  // True when this event was reused via "Link event". Two signals, needed
+  // together: targetEvent.retreatId !== retreat.id is durable (survives any
+  // future navigation, including reopening this event much later) but only
+  // catches a cross-retreat link, a same-retreat link's retreatId already
+  // equals retreat.id and is indistinguishable from a native event by that
+  // check alone. linked=1 is the explicit signal the "Link event" click
+  // itself sets (see ItineraryWizard.tsx's eventEditUrl calls, which also
+  // forward isGroupEventLocked through any Back/Next round trip within one
+  // continuous edit session), covering that gap. Locks the isGroupEvent
+  // Switch in the participants step, R5's "inherited as-is" isn't just a
+  // default, the UI must not let it be silently contradicted. A copied
+  // event never hits either signal, it gets a brand new events row with
+  // retreatId already set to the current retreat.
   const initialIsGroupEventLocked = Boolean(
-    retreat && targetEvent && targetEvent.retreatId !== retreat.id
+    retreat &&
+      targetEvent &&
+      (targetEvent.retreatId !== retreat.id || linked === '1')
   )
 
   // A just-linked event legitimately isn't in initialEvents yet for the
