@@ -16,6 +16,7 @@
     "@auth/drizzle-adapter": "^1.11.2",
     "@hookform/resolvers": "^5.5.7",
     "@neondatabase/serverless": "^1.1.0",
+    "@tailwindcss/typography": "^0.5.20",
     "@tiptap/extension-image": "^3.30.0",
     "@tiptap/pm": "^3.30.0",
     "@tiptap/react": "^3.30.0",
