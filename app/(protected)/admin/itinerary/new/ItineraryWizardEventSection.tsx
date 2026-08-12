@@ -52,16 +52,26 @@ export const ItineraryWizardEventSection = ({
     copySourceTitle !== null && title.trim() === copySourceTitle.trim()
 
   return (
-    <div className="flex flex-col gap-6">
+    // order puts the form first on mobile (an admin who already knows they
+    // want a blank event shouldn't have to scroll past every reusable one
+    // to reach it) and the picker first on desktop, where they sit side by
+    // side instead of stacked, so a long reusable-events list no longer
+    // pushes the form down at all.
+    <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
       {eventId === null && (
-        <EventReusePicker
-          currentRetreat={selectedRetreat}
-          initialEvents={initialReusableEvents}
-          onReuse={onReuse}
-        />
+        <div className="order-2 lg:order-1 lg:w-80 lg:shrink-0">
+          <EventReusePicker
+            currentRetreat={selectedRetreat}
+            initialEvents={initialReusableEvents}
+            onReuse={onReuse}
+          />
+        </div>
       )}
 
-      <form action={eventFormAction}>
+      <form
+        action={eventFormAction}
+        className="order-1 min-w-0 flex-1 lg:order-2"
+      >
         <CardWrapper
           title={
             <span className="flex items-center gap-2">

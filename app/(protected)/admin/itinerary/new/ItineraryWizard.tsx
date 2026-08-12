@@ -510,7 +510,13 @@ const ItineraryWizard = ({
             <div
               className={cn(
                 'flex-1',
-                stage === 'participants' ? 'lg:max-w-3xl' : 'lg:max-w-xl'
+                // 'event' needs the same room as 'participants': once the
+                // reuse picker and the Event details form sit side by side
+                // (ItineraryWizardEventSection.tsx) instead of stacked,
+                // lg:max-w-xl is too narrow for both to be usable at once.
+                stage === 'participants' || stage === 'event'
+                  ? 'lg:max-w-3xl'
+                  : 'lg:max-w-xl'
               )}
             >
               {stage === 'event' && (
