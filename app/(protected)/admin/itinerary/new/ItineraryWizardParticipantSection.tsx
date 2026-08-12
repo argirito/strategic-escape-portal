@@ -76,6 +76,7 @@ export const ItineraryWizardParticipantSection = ({
 }: ItineraryWizardParticipantSectionProps) => {
   const { handleSave, isSaving, saveError } = useSaveParticipantAssignments({
     eventId,
+    retreatId: selectedRetreat.id,
     date,
     isGroupEvent,
     groupStart,

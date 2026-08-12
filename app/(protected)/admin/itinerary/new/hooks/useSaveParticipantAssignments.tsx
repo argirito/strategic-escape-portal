@@ -4,6 +4,7 @@ import { ParticipantRow } from '../../types'
 
 type UseSaveParticipantAssignments = {
   eventId: string | null
+  retreatId: string
   date: string
   isGroupEvent: boolean
   groupStart: string
@@ -14,6 +15,7 @@ type UseSaveParticipantAssignments = {
 
 export const useSaveParticipantAssignments = ({
   eventId,
+  retreatId,
   date,
   isGroupEvent,
   groupStart,
@@ -43,6 +45,7 @@ export const useSaveParticipantAssignments = ({
     startSaveTransition(async () => {
       const result = await saveParticipantAssignments({
         eventId,
+        retreatId,
         date,
         isGroupEvent,
         assignments

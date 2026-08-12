@@ -123,6 +123,7 @@ const toDatetime = (date: string, time: string) => `${date} ${time}:00`
 
 export const saveParticipantAssignments = async (input: {
   eventId: string
+  retreatId: string
   date: string
   isGroupEvent: boolean
   assignments: Assignment[]
@@ -132,29 +133,39 @@ export const saveParticipantAssignments = async (input: {
     return { status: 'error', message: 'Not authorized.' }
   }
 
-  const { eventId, date, isGroupEvent, assignments } = input
+  const { eventId, retreatId, date, isGroupEvent, assignments } = input
 
   if (assignments.length === 0) {
     return { status: 'error', message: 'No participants to assign.' }
   }
 
-  const [eventWithRetreat] = await db
-    .select({
-      retreatStartDate: retreats.startDate,
-      retreatEndDate: retreats.endDate
-    })
+  const [event] = await db
+    .select({ id: events.id })
     .from(events)
-    .innerJoin(retreats, eq(events.retreatId, retreats.id))
     .where(eq(events.id, eventId))
 
-  if (!eventWithRetreat) {
+  if (!event) {
     return { status: 'error', message: 'Event not found.' }
   }
 
-  if (
-    date < eventWithRetreat.retreatStartDate ||
-    date > eventWithRetreat.retreatEndDate
-  ) {
+  // Validated against the retreat the admin is currently working in
+  // (retreatId, passed in from the wizard's own selectedRetreat), not
+  // events.retreatId (the event's own creating retreat): a linked event
+  // keeps its original retreatId even when scheduled into a different
+  // retreat (see getEventsForRetreat's comment on the same distinction), so
+  // joining through that FK here would validate the date against the wrong
+  // retreat's range whenever a linked event's origin differs from the
+  // retreat it's actually being scheduled into.
+  const [retreat] = await db
+    .select({ startDate: retreats.startDate, endDate: retreats.endDate })
+    .from(retreats)
+    .where(eq(retreats.id, retreatId))
+
+  if (!retreat) {
+    return { status: 'error', message: 'Retreat not found.' }
+  }
+
+  if (date < retreat.startDate || date > retreat.endDate) {
     return {
       status: 'error',
       message: "The selected date is outside the retreat's date range."
