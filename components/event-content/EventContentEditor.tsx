@@ -5,14 +5,7 @@ import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import TiptapImage from '@tiptap/extension-image'
 import { Markdown } from 'tiptap-markdown'
-import {
-  Bold,
-  Heading2,
-  Heading3,
-  ImagePlus,
-  Italic,
-  Pilcrow
-} from 'lucide-react'
+import { Bold, Heading2, Heading3, ImagePlus, Italic } from 'lucide-react'
 import { toast } from 'sonner'
 import { uploadEventImage } from '@/lib/blob/uploadEventImage'
 import { Button } from '@/components/ui/button'
@@ -80,8 +73,7 @@ export const EventContentEditor = ({ value, onChange }: EventContentEditorProps)
             isBold: editor.isActive('bold'),
             isItalic: editor.isActive('italic'),
             isHeading2: editor.isActive('heading', { level: 2 }),
-            isHeading3: editor.isActive('heading', { level: 3 }),
-            isParagraph: editor.isActive('paragraph')
+            isHeading3: editor.isActive('heading', { level: 3 })
           }
         : null
   })
@@ -212,23 +204,6 @@ export const EventContentEditor = ({ value, onChange }: EventContentEditorProps)
             </Button>
           </TooltipTrigger>
           <TooltipContent>Heading 3</TooltipContent>
-        </Tooltip>
-
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant={editorState?.isParagraph ? 'default' : 'ghost'}
-              size="icon-sm"
-              aria-label="Normal paragraph"
-              onMouseDown={runCommand(() =>
-                editor.chain().focus().setParagraph().run()
-              )}
-            >
-              <Pilcrow className="size-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Normal paragraph</TooltipContent>
         </Tooltip>
 
         <div className="mx-1 h-5 w-px bg-border" />
