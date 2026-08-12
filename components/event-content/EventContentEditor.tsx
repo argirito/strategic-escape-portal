@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { EditorContent, useEditor } from '@tiptap/react'
+import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import TiptapImage from '@tiptap/extension-image'
 import { Markdown } from 'tiptap-markdown'
@@ -61,9 +61,29 @@ export const EventContentEditor = ({ value, onChange }: EventContentEditorProps)
     editorProps: {
       attributes: {
         class:
-          'prose prose-sm max-w-none min-h-32 rounded-b-md border border-t-0 border-input bg-transparent px-3 py-2 focus:outline-none'
+          'prose prose-sm max-w-none min-h-32 rounded-b-md border border-t-0 border-input bg-transparent px-3 py-2 focus:outline-none prose-img:my-2 prose-img:max-h-48 prose-img:w-auto prose-img:rounded-md prose-img:object-contain'
       }
     }
+  })
+
+  // isActive() only reflects mark/node state at whatever moment it's read,
+  // toggling a mark on a collapsed cursor (about to type, no selection)
+  // doesn't change the document, so onUpdate above never fires and this
+  // component would otherwise only re-render (and re-read isActive) on the
+  // next actual content change. useEditorState subscribes to transactions/
+  // selection changes too, so the toolbar reflects a toggle immediately.
+  const editorState = useEditorState({
+    editor,
+    selector: ({ editor }) =>
+      editor
+        ? {
+            isBold: editor.isActive('bold'),
+            isItalic: editor.isActive('italic'),
+            isHeading2: editor.isActive('heading', { level: 2 }),
+            isHeading3: editor.isActive('heading', { level: 3 }),
+            isParagraph: editor.isActive('paragraph')
+          }
+        : null
   })
 
   const countContentImages = (): number => {
@@ -107,6 +127,15 @@ export const EventContentEditor = ({ value, onChange }: EventContentEditorProps)
 
   const imageLimitReached = countContentImages() >= MAX_CONTENT_IMAGES
 
+  // Every toolbar button below needs this: without it, mousedown on the
+  // button blurs the ProseMirror contentEditable before the click's command
+  // runs, and .focus() in the chain doesn't reliably restore the exact
+  // prior selection in time, the well-known Tiptap+React "needs two clicks"
+  // symptom. Preventing the mousedown's default keeps the editor focused
+  // the whole time, so the command applies to the right place on the first
+  // click.
+  const preventBlur = (event: React.MouseEvent) => event.preventDefault()
+
   return (
     <div className="flex flex-col">
       <div className="flex flex-wrap items-center gap-1 rounded-t-md border border-input bg-muted/30 p-1">
@@ -114,9 +143,10 @@ export const EventContentEditor = ({ value, onChange }: EventContentEditorProps)
           <TooltipTrigger asChild>
             <Button
               type="button"
-              variant={editor.isActive('bold') ? 'default' : 'ghost'}
+              variant={editorState?.isBold ? 'default' : 'ghost'}
               size="icon-sm"
               aria-label="Bold"
+              onMouseDown={preventBlur}
               onClick={() => editor.chain().focus().toggleBold().run()}
             >
               <Bold className="size-4" />
@@ -129,9 +159,10 @@ export const EventContentEditor = ({ value, onChange }: EventContentEditorProps)
           <TooltipTrigger asChild>
             <Button
               type="button"
-              variant={editor.isActive('italic') ? 'default' : 'ghost'}
+              variant={editorState?.isItalic ? 'default' : 'ghost'}
               size="icon-sm"
               aria-label="Italic"
+              onMouseDown={preventBlur}
               onClick={() => editor.chain().focus().toggleItalic().run()}
             >
               <Italic className="size-4" />
@@ -144,9 +175,10 @@ export const EventContentEditor = ({ value, onChange }: EventContentEditorProps)
           <TooltipTrigger asChild>
             <Button
               type="button"
-              variant={editor.isActive('heading', { level: 2 }) ? 'default' : 'ghost'}
+              variant={editorState?.isHeading2 ? 'default' : 'ghost'}
               size="icon-sm"
               aria-label="Heading 2"
+              onMouseDown={preventBlur}
               onClick={() =>
                 editor.chain().focus().toggleHeading({ level: 2 }).run()
               }
@@ -161,9 +193,10 @@ export const EventContentEditor = ({ value, onChange }: EventContentEditorProps)
           <TooltipTrigger asChild>
             <Button
               type="button"
-              variant={editor.isActive('heading', { level: 3 }) ? 'default' : 'ghost'}
+              variant={editorState?.isHeading3 ? 'default' : 'ghost'}
               size="icon-sm"
               aria-label="Heading 3"
+              onMouseDown={preventBlur}
               onClick={() =>
                 editor.chain().focus().toggleHeading({ level: 3 }).run()
               }
@@ -178,9 +211,10 @@ export const EventContentEditor = ({ value, onChange }: EventContentEditorProps)
           <TooltipTrigger asChild>
             <Button
               type="button"
-              variant={editor.isActive('paragraph') ? 'default' : 'ghost'}
+              variant={editorState?.isParagraph ? 'default' : 'ghost'}
               size="icon-sm"
               aria-label="Normal paragraph"
+              onMouseDown={preventBlur}
               onClick={() => editor.chain().focus().setParagraph().run()}
             >
               <Pilcrow className="size-4" />
@@ -199,6 +233,7 @@ export const EventContentEditor = ({ value, onChange }: EventContentEditorProps)
               size="icon-sm"
               aria-label="Insert image"
               disabled={isUploading || imageLimitReached}
+              onMouseDown={preventBlur}
               onClick={handleInsertImageClick}
             >
               <ImagePlus className={cn('size-4', isUploading && 'animate-pulse')} />
