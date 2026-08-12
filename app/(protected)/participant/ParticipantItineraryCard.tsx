@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { CalendarDays } from 'lucide-react'
 import { CardWrapper } from '@/components/card-wrapper/CardWrapper'
-import { EventContentView } from '@/components/event-content/EventContentView'
+import { EventContentDialog } from '@/components/event-content/EventContentDialog'
 import { RetreatDayTabs } from '../admin/itinerary/new/RetreatDayTabs'
 import { Retreat } from '../admin/itinerary/types'
 import { ParticipantItineraryEvent } from './actions'
@@ -34,6 +34,11 @@ const ParticipantItineraryCard = ({
   const [selectedDay, setSelectedDay] = useState(() =>
     defaultSelectedDay(retreat)
   )
+  // Same pattern as ItineraryPreviewCard.tsx on the admin side: a click on
+  // the collapsed row opens the full content in EventContentDialog, its
+  // built-in close button doubles as "go back" on mobile.
+  const [contentEvent, setContentEvent] =
+    useState<ParticipantItineraryEvent | null>(null)
 
   const dayEvents = events.filter((event) => event.day === selectedDay)
 
@@ -65,27 +70,36 @@ const ParticipantItineraryCard = ({
             </p>
           ) : (
             dayEvents.map((event) => (
-              <div key={event.id} className="flex flex-col gap-3 rounded-md border p-3">
-                <div>
-                  <p className="font-medium">
-                    {event.title} {event.isGroupEvent ? '(Group event)' : ''}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {event.startTime} - {event.endTime}
-                  </p>
-                </div>
-                {/* Always expanded, no Dialog, requirement 21: unlike the
-                    admin view (a click opens EventContentDialog), the
-                    participant sees cover + content directly in the card. */}
-                <EventContentView
-                  description={event.description}
-                  imageUrl={event.imageUrl}
-                />
+              <div
+                key={event.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => setContentEvent(event)}
+                onKeyDown={(keyboardEvent) => {
+                  if (keyboardEvent.key === 'Enter' || keyboardEvent.key === ' ') {
+                    setContentEvent(event)
+                  }
+                }}
+                className="cursor-pointer rounded-md border p-3"
+              >
+                <p className="font-medium">
+                  {event.title} {event.isGroupEvent ? '(Group event)' : ''}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {event.startTime} - {event.endTime}
+                </p>
               </div>
             ))
           )}
         </div>
       </div>
+
+      <EventContentDialog
+        event={contentEvent}
+        onOpenChange={(open) => {
+          if (!open) setContentEvent(null)
+        }}
+      />
     </CardWrapper>
   )
 }
