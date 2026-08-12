@@ -45,6 +45,15 @@ type EventContentDialogProps = {
 // touch a sm:-prefixed rule, so the base class was winning the cascade at
 // every desktop width and the dialog stayed stuck at 24rem regardless of
 // what unprefixed max-w-* was passed in.
+//
+// DialogContent's base display is switched from grid to flex here: on
+// mobile the box has a definite height (from inset-0), so the grid's
+// implicit auto row still ends up bounded by it, but on desktop the box
+// only has a max-height (sm:max-h-[85vh]), and an auto grid row sizes to
+// fit its content regardless of a max-height cap on the container, growing
+// past it with the overflow just clipped instead of scrolling. flex-1 +
+// min-h-0 on the scrollable child is the reliable way to make it shrink to
+// the remaining space and scroll internally in both cases.
 export const EventContentDialog = ({
   event,
   onOpenChange
@@ -53,7 +62,7 @@ export const EventContentDialog = ({
     <Dialog open={event !== null} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="inset-0 max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-none p-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[85vh] sm:max-w-4xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl"
+        className="inset-0 flex max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none p-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[85vh] sm:max-w-4xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl"
       >
         {event && (
           <>
@@ -67,7 +76,7 @@ export const EventContentDialog = ({
                 <XIcon className="size-4" />
               </Button>
             </DialogClose>
-            <div className="min-h-0 overflow-y-auto">
+            <div className="min-h-0 flex-1 overflow-y-auto">
               <EventCoverBanner
                 imageUrl={event.imageUrl}
                 className="sm:rounded-t-xl"
