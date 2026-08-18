@@ -3,7 +3,11 @@
 import { useRef, useState } from 'react'
 import { ImagePlus, Loader2, Send, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { uploadGalleryPhoto } from '@/lib/blob/uploadGalleryPhoto'
+import {
+  convertHeicToJpegIfNeeded,
+  isHeic,
+  uploadGalleryPhoto
+} from '@/lib/blob/uploadGalleryPhoto'
 import { sendCommunityMessage } from '@/app/(protected)/community/actions'
 import { CommunityMessage } from '@/app/(protected)/community/types'
 import { Button } from '@/components/ui/button'
@@ -23,6 +27,7 @@ export const MessageComposer = ({ retreatId, onSent }: MessageComposerProps) => 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [uploadProgress, setUploadProgress] = useState<number | null>(null)
   const [isSending, setIsSending] = useState(false)
+  const [isPreparingPreview, setIsPreparingPreview] = useState(false)
 
   const clearPendingFile = () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl)
@@ -30,7 +35,7 @@ export const MessageComposer = ({ retreatId, onSent }: MessageComposerProps) => 
     setPreviewUrl(null)
   }
 
-  const handleFileInputChange = (
+  const handleFileInputChange = async (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
     // Single file, no live FileList capture: this input isn't multiple, so
@@ -42,11 +47,30 @@ export const MessageComposer = ({ retreatId, onSent }: MessageComposerProps) => 
     event.target.value = ''
     if (!file) return
     clearPendingFile()
+
+    // Converted here already, not left for handleSubmit: an <img> pointed
+    // at a raw HEIC blob URL renders broken in every browser except
+    // Safari (confirmed directly), the thumbnail below needs a File
+    // that's already JPEG by the time its object URL is created.
+    if (isHeic(file)) {
+      setIsPreparingPreview(true)
+      try {
+        const converted = await convertHeicToJpegIfNeeded(file)
+        setPendingFile(converted)
+        setPreviewUrl(URL.createObjectURL(converted))
+      } catch {
+        toast.error(`Could not convert ${file.name} from HEIC. Try a different photo format.`)
+      } finally {
+        setIsPreparingPreview(false)
+      }
+      return
+    }
+
     setPendingFile(file)
     setPreviewUrl(URL.createObjectURL(file))
   }
 
-  const isBusy = uploadProgress !== null || isSending
+  const isBusy = uploadProgress !== null || isSending || isPreparingPreview
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
