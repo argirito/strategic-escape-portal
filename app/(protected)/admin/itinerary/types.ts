@@ -44,3 +44,17 @@ export type EventAssignment = {
   startTime: string
   endTime: string
 }
+
+export type EventReuseFilter = 'this-retreat' | 'all-retreats'
+
+// The retreat here is the one that originally created the event (its
+// events.retreatId), for display in the reuse panel ("comes from Retreat X,
+// dates Y-Z"), not the retreat currently being worked on in the wizard.
+export type ReusableEvent = {
+  id: string
+  title: string
+  description: string
+  imageUrl: string | null
+  isGroupEvent: boolean
+  retreat: Retreat
+}

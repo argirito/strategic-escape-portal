@@ -49,6 +49,7 @@ type ItineraryWizardParticipantSectionProps = {
   bookingsByParticipant: Record<string, Booking[]>
   availableParticipants: Participant[]
   onParticipantReassigned: (participant: Participant) => void
+  isGroupEventLocked: boolean
 }
 
 export const ItineraryWizardParticipantSection = ({
@@ -70,10 +71,12 @@ export const ItineraryWizardParticipantSection = ({
   eventId,
   bookingsByParticipant,
   availableParticipants,
-  onParticipantReassigned
+  onParticipantReassigned,
+  isGroupEventLocked
 }: ItineraryWizardParticipantSectionProps) => {
   const { handleSave, isSaving, saveError } = useSaveParticipantAssignments({
     eventId,
+    retreatId: selectedRetreat.id,
     date,
     isGroupEvent,
     groupStart,
@@ -163,16 +166,27 @@ export const ItineraryWizardParticipantSection = ({
         }
       >
         <div className="flex flex-col gap-6">
-          <div className="flex items-center gap-2">
-            <Switch
-              id="is-group-event"
-              checked={isGroupEvent}
-              onCheckedChange={setIsGroupEvent}
-            />
-            <Label htmlFor="is-group-event" className="flex items-center gap-2">
-              <Users className="size-4" />
-              Is a group event
-            </Label>
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-2">
+              <Switch
+                id="is-group-event"
+                checked={isGroupEvent}
+                disabled={isGroupEventLocked}
+                onCheckedChange={setIsGroupEvent}
+              />
+              <Label
+                htmlFor="is-group-event"
+                className="flex items-center gap-2"
+              >
+                <Users className="size-4" />
+                Is a group event
+              </Label>
+            </div>
+            {isGroupEventLocked && (
+              <p className="text-sm text-muted-foreground">
+                Inherited from the linked event, cannot be changed here.
+              </p>
+            )}
           </div>
 
           <div className="flex flex-col gap-2">

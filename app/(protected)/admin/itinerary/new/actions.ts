@@ -1,11 +1,17 @@
 'use server'
 
-import { and, eq, ne, sql } from 'drizzle-orm'
+import { and, eq, inArray, ne, or, sql } from 'drizzle-orm'
 import { del } from '@vercel/blob'
 import { db } from '@/db'
 import { events, participantsEvents, retreats } from '@/db/schema'
 import { auth } from '@/auth'
-import { EventAssignment, ItineraryEvent } from '../types'
+import {
+  EventAssignment,
+  EventReuseFilter,
+  ItineraryEvent,
+  ReusableEvent
+} from '../types'
+import { getParticipantsForRetreat } from './participantAvailability'
 import {
   countMarkdownImages,
   extractBlobUrls,
@@ -174,6 +180,7 @@ const toDatetime = (date: string, time: string) => `${date} ${time}:00`
 
 export const saveParticipantAssignments = async (input: {
   eventId: string
+  retreatId: string
   date: string
   isGroupEvent: boolean
   assignments: Assignment[]
@@ -183,29 +190,39 @@ export const saveParticipantAssignments = async (input: {
     return { status: 'error', message: 'Not authorized.' }
   }
 
-  const { eventId, date, isGroupEvent, assignments } = input
+  const { eventId, retreatId, date, isGroupEvent, assignments } = input
 
   if (assignments.length === 0) {
     return { status: 'error', message: 'No participants to assign.' }
   }
 
-  const [eventWithRetreat] = await db
-    .select({
-      retreatStartDate: retreats.startDate,
-      retreatEndDate: retreats.endDate
-    })
+  const [event] = await db
+    .select({ id: events.id })
     .from(events)
-    .innerJoin(retreats, eq(events.retreatId, retreats.id))
     .where(eq(events.id, eventId))
 
-  if (!eventWithRetreat) {
+  if (!event) {
     return { status: 'error', message: 'Event not found.' }
   }
 
-  if (
-    date < eventWithRetreat.retreatStartDate ||
-    date > eventWithRetreat.retreatEndDate
-  ) {
+  // Validated against the retreat the admin is currently working in
+  // (retreatId, passed in from the wizard's own selectedRetreat), not
+  // events.retreatId (the event's own creating retreat): a linked event
+  // keeps its original retreatId even when scheduled into a different
+  // retreat (see getEventsForRetreat's comment on the same distinction), so
+  // joining through that FK here would validate the date against the wrong
+  // retreat's range whenever a linked event's origin differs from the
+  // retreat it's actually being scheduled into.
+  const [retreat] = await db
+    .select({ startDate: retreats.startDate, endDate: retreats.endDate })
+    .from(retreats)
+    .where(eq(retreats.id, retreatId))
+
+  if (!retreat) {
+    return { status: 'error', message: 'Retreat not found.' }
+  }
+
+  if (date < retreat.startDate || date > retreat.endDate) {
     return {
       status: 'error',
       message: "The selected date is outside the retreat's date range."
@@ -361,6 +378,32 @@ export const getEventsForRetreat = async (
     return { status: 'error', message: 'Not authorized.' }
   }
 
+  const participantIds = (await getParticipantsForRetreat(retreatId)).map(
+    (participant) => participant.id
+  )
+
+  // events.retreatId alone used to be "the" answer to "does this event
+  // belong to this retreat", but it's a single FK, it can't represent an
+  // event appearing in more than one retreat. Event reuse's "link" flow
+  // creates participants_events rows for this retreat's own participants
+  // against an eventId whose own retreatId still points at whichever
+  // retreat originally created it, so that alone would make a linked event
+  // invisible here. An event is in scope for this retreat if it either owns
+  // this retreatId, or has at least one booking for a participant currently
+  // assigned to this retreat.
+  const linkedEventRows = participantIds.length
+    ? await db
+        .selectDistinct({ eventId: participantsEvents.eventId })
+        .from(participantsEvents)
+        .where(inArray(participantsEvents.participantId, participantIds))
+    : []
+  const linkedEventIds = linkedEventRows.map((row) => row.eventId)
+
+  const scopeConditions = [eq(events.retreatId, retreatId)]
+  if (linkedEventIds.length > 0) {
+    scopeConditions.push(inArray(events.id, linkedEventIds))
+  }
+
   const rows = await db
     .select({
       eventId: events.id,
@@ -372,8 +415,20 @@ export const getEventsForRetreat = async (
       end: participantsEvents.endDatetime
     })
     .from(events)
-    .leftJoin(participantsEvents, eq(participantsEvents.eventId, events.id))
-    .where(eq(events.retreatId, retreatId))
+    // Joined bookings are restricted to this retreat's own participants too,
+    // not just any booking of the event globally: a linked event's day/time
+    // shown here must reflect this retreat's own occurrence, not bleed in
+    // an unrelated occurrence scheduled for a different retreat.
+    .leftJoin(
+      participantsEvents,
+      and(
+        eq(participantsEvents.eventId, events.id),
+        participantIds.length
+          ? inArray(participantsEvents.participantId, participantIds)
+          : sql`false`
+      )
+    )
+    .where(or(...scopeConditions))
 
   // Grouped in JS by eventId, same style already used for
   // bookingsByParticipant in queries.ts, rather than a SQL aggregate. An
@@ -448,4 +503,58 @@ export const getEventAssignments = async (
   }))
 
   return { status: 'success', assignments }
+}
+
+type GetReusableEventsState =
+  | { status: 'success'; events: ReusableEvent[] }
+  | { status: 'error'; message: string }
+
+// The retreat joined here is always the event's own creating retreat
+// (events.retreatId), unrelated to the retreatId-membership question
+// getEventsForRetreat deals with above, this is purely "where did this
+// reusable event originally come from", for the reuse panel's display.
+export const getReusableEvents = async (
+  filter: EventReuseFilter,
+  currentRetreatId: string
+): Promise<GetReusableEventsState> => {
+  const session = await auth()
+  if (!session?.user || session.user.role !== 'admin') {
+    return { status: 'error', message: 'Not authorized.' }
+  }
+
+  const query = db
+    .select({
+      id: events.id,
+      title: events.title,
+      description: events.description,
+      imageUrl: events.imageUrl,
+      isGroupEvent: events.isGroupEvent,
+      retreatId: retreats.id,
+      retreatName: retreats.name,
+      retreatStartDate: retreats.startDate,
+      retreatEndDate: retreats.endDate
+    })
+    .from(events)
+    .innerJoin(retreats, eq(events.retreatId, retreats.id))
+
+  const rows =
+    filter === 'this-retreat'
+      ? await query.where(eq(events.retreatId, currentRetreatId))
+      : await query
+
+  const reusableEvents: ReusableEvent[] = rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    imageUrl: row.imageUrl,
+    isGroupEvent: row.isGroupEvent,
+    retreat: {
+      id: row.retreatId,
+      name: row.retreatName,
+      startDate: row.retreatStartDate,
+      endDate: row.retreatEndDate
+    }
+  }))
+
+  return { status: 'success', events: reusableEvents }
 }

@@ -21,6 +21,7 @@ import {
   ItineraryEvent,
   Participant,
   ParticipantRow,
+  ReusableEvent,
   Retreat,
   Stage
 } from '../types'
@@ -67,11 +68,20 @@ const blankParticipantFields = (participants: Participant[]) => ({
 const ITINERARIES_URL = '/admin/itinerary/itineraries'
 const newEventUrl = (retreatId: string) =>
   `${ITINERARIES_URL}/${retreatId}/events/new`
+// linked communicates "this event was reached via Link event" explicitly,
+// rather than edit/page.tsx trying to reconstruct that from events.retreatId
+// vs the current retreat (which only holds for a cross-retreat link, a
+// same-retreat link has retreatId === retreat.id and looks identical to a
+// native event without this). Every call below that continues editing the
+// same already-linked event forwards isGroupEventLocked back in here so the
+// lock survives Back/Next round trips within one continuous edit session.
 const eventEditUrl = (
   retreatId: string,
   eventId: string,
-  step: 'details' | 'assign'
-) => `${ITINERARIES_URL}/${retreatId}/events/${eventId}/edit?step=${step}`
+  step: 'details' | 'assign',
+  linked?: boolean
+) =>
+  `${ITINERARIES_URL}/${retreatId}/events/${eventId}/edit?step=${step}${linked ? '&linked=1' : ''}`
 
 // A pending confirmation for the "discard unsaved changes?" dialog, shared by
 // two triggers: clicking edit on a different event, and clicking cancel on
@@ -90,7 +100,9 @@ const ItineraryWizard = ({
   initialEventId,
   initialEvents,
   initialAvailableParticipants,
-  initialCanProceedToEvents
+  initialCanProceedToEvents,
+  initialReusableEvents,
+  initialIsGroupEventLocked
 }: {
   retreats: Retreat[]
   participants: Participant[]
@@ -101,6 +113,8 @@ const ItineraryWizard = ({
   initialEvents: ItineraryEvent[]
   initialAvailableParticipants: Participant[]
   initialCanProceedToEvents: boolean
+  initialReusableEvents: ReusableEvent[]
+  initialIsGroupEventLocked: boolean
 }) => {
   const router = useRouter()
 
@@ -119,6 +133,10 @@ const ItineraryWizard = ({
   const selectedRetreat = initialRetreat
   const eventId = initialEventId
   const canProceedToEvents = initialCanProceedToEvents
+  // Whether isGroupEvent is inherited from a linked event and must not be
+  // changed (R5 of the event reuse feature: "inherited as-is"). Same plain
+  // read reasoning as the other initial* values above.
+  const isGroupEventLocked = initialIsGroupEventLocked
 
   const editingEvent = eventId
     ? (initialEvents.find((event) => event.id === eventId) ?? null)
@@ -184,6 +202,11 @@ const ItineraryWizard = ({
   const [deleteTargetEvent, setDeleteTargetEvent] =
     useState<ItineraryEvent | null>(null)
   const [inviteModalOpen, setInviteModalOpen] = useState(false)
+  // Set when "Create a copy" prefills the event details form from a source
+  // event (see handleReuseEvent below), so the Next button can require the
+  // title to actually change before proceeding (R6: a copy needs a title
+  // distinct from the original, validated in the UI only).
+  const [copySourceTitle, setCopySourceTitle] = useState<string | null>(null)
 
   const includedRows = rows.filter((row) => !row.excluded)
 
@@ -382,6 +405,35 @@ const ItineraryWizard = ({
     setEvents((prev) => prev.filter((event) => event.id !== target.id))
   }
 
+  // "Link event" skips createEvent() entirely and jumps straight to the
+  // assign step using the existing eventId, no new events row is created
+  // (R5). Everything that step needs (title/description/isGroupEvent) comes
+  // from that route's own data loading (edit/page.tsx resolves the event
+  // directly by id and, if it isn't in this retreat's list yet, synthesizes
+  // an entry from it), not from anything carried over in this mount's state.
+  //
+  // "Create a copy" stays on this same mount and step: prefills the
+  // existing Event details form with the source event's fields (R6),
+  // isGroupEvent included so it defaults to the original's value but stays
+  // editable via the participants step's own Switch, exactly like a
+  // brand-new event's would be. imageUrl is copied as the same string
+  // as-is, no new Blob object, this codebase has no image upload
+  // integration to duplicate yet (R9, scoped down for that reason).
+  const handleReuseEvent = (event: ReusableEvent, mode: 'link' | 'copy') => {
+    if (!selectedRetreat) return
+
+    if (mode === 'link') {
+      router.push(eventEditUrl(selectedRetreat.id, event.id, 'assign', true))
+      return
+    }
+
+    setTitle(event.title)
+    setDescription(event.description)
+    setImageUrl(event.imageUrl ?? '')
+    setIsGroupEvent(event.isGroupEvent)
+    setCopySourceTitle(event.title)
+  }
+
   const handleBack = () => {
     if (stage === 'event') {
       router.push(ITINERARIES_URL)
@@ -389,7 +441,9 @@ const ItineraryWizard = ({
     }
     if (stage === 'participants') {
       if (!selectedRetreat || !eventId) return
-      router.push(eventEditUrl(selectedRetreat.id, eventId, 'details'))
+      router.push(
+        eventEditUrl(selectedRetreat.id, eventId, 'details', isGroupEventLocked)
+      )
       return
     }
   }
@@ -456,11 +510,13 @@ const ItineraryWizard = ({
             <div
               className={cn(
                 'flex-1',
-                // 'event' gets the same width as 'participants' now that it
-                // hosts the Tiptap editor + cover upload, not just the
-                // narrow title/description form these widths were tuned
-                // for originally.
-                stage === 'event' || stage === 'participants'
+                // 'event' needs the same room as 'participants', for two
+                // independent reasons that now both apply: it hosts the
+                // Tiptap editor + cover upload, not just the narrow title/
+                // description form these widths were originally tuned for,
+                // and the reuse picker sits side by side with that form
+                // (ItineraryWizardEventSection.tsx) instead of stacked.
+                stage === 'participants' || stage === 'event'
                   ? 'lg:max-w-3xl'
                   : 'lg:max-w-xl'
               )}
@@ -478,8 +534,13 @@ const ItineraryWizard = ({
                   successMessage={successMessage}
                   setSuccessMessage={setSuccessMessage}
                   onEventCreated={(id) => {
-                    router.push(eventEditUrl(selectedRetreat.id, id, 'assign'))
+                    router.push(
+                      eventEditUrl(selectedRetreat.id, id, 'assign', isGroupEventLocked)
+                    )
                   }}
+                  initialReusableEvents={initialReusableEvents}
+                  onReuse={handleReuseEvent}
+                  copySourceTitle={copySourceTitle}
                 />
               )}
 
@@ -510,6 +571,7 @@ const ItineraryWizard = ({
                       prev.filter((candidate) => candidate.id !== participant.id)
                     )
                   }}
+                  isGroupEventLocked={isGroupEventLocked}
                 />
               )}
             </div>
