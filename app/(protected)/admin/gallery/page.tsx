@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { asc } from 'drizzle-orm'
 import Link from 'next/link'
-import { Calendar, Images } from 'lucide-react'
+import { ArrowLeft, Calendar, Images } from 'lucide-react'
 import { db } from '@/db'
 import { retreats } from '@/db/schema'
 import { CardWrapper } from '@/components/card-wrapper/CardWrapper'
@@ -25,9 +25,17 @@ const AdminGalleryPage = async () => {
   return (
     <main className="min-h-screen bg-brand-rose-300 px-4 py-12">
       <div className="mx-auto flex max-w-xl flex-col gap-8">
-        <h1 className="font-heading text-3xl text-foreground">
-          Photo gallery
-        </h1>
+        <div className="flex items-center justify-between">
+          <h1 className="font-heading text-3xl text-foreground">
+            Photo gallery
+          </h1>
+          <Button asChild variant="outline">
+            <Link href="/admin">
+              <ArrowLeft className="size-4" />
+              Back
+            </Link>
+          </Button>
+        </div>
 
         <CardWrapper
           title={
