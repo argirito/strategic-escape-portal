@@ -187,3 +187,29 @@ export const participantsEvents = pgTable('participants_events', {
     .notNull()
     .defaultNow()
 })
+
+// The day a photo groups under (Feature 7) is never stored, it's always
+// date(createdAt) at read time, deliberately: asking an uploader to pick a
+// day would be one more step in the way of "just add the photo", and
+// createdAt already carries that information. uploadedByUserId references
+// users.id directly, not participant_profiles.id, same reasoning as
+// participantsEvents.participantId above, an admin can upload here too and
+// has no participant_profiles row at all. No blobPathname column: del()
+// from @vercel/blob accepts the full URL directly, same as
+// deleteBlobsQuietly in the event-content feature already does, a separate
+// pathname would just duplicate what blobUrl already holds.
+export const retreatPhotos = pgTable('retreat_photos', {
+  id: text('id')
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID()),
+  retreatId: text('retreat_id')
+    .notNull()
+    .references(() => retreats.id, { onDelete: 'cascade' }),
+  uploadedByUserId: text('uploaded_by_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  blobUrl: text('blob_url').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+})
