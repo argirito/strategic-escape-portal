@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -17,6 +18,31 @@ type MessageBubbleProps = {
 const formatTime = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
+// Deferred to a client-only effect rather than computed directly during
+// render: toLocaleTimeString() resolves against whatever timezone the
+// process it runs in is set to, the dev server's isn't the same as a real
+// visitor's browser (confirmed directly: server-rendered HTML produced a
+// different string than the browser's own Europe/Madrid re-render),
+// causing a hydration mismatch. Rendering nothing for the time until after
+// mount means the server-rendered markup and the first client render agree
+// (both empty), the correct local time fills in a moment later instead of
+// fighting hydration.
+const useFormattedTime = (iso: string) => {
+  const [formatted, setFormatted] = useState<string | null>(null)
+
+  useEffect(() => {
+    // One of the few legitimate uses of setState directly in an effect
+    // (the lint rule's own general advice not to do this doesn't apply):
+    // this can't be computed during render, the whole point is that the
+    // server and the first client render must NOT compute it, only a real
+    // post-hydration effect guarantees that.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setFormatted(formatTime(iso))
+  }, [iso])
+
+  return formatted
+}
+
 export const MessageBubble = ({
   message,
   isOwnMessage,
@@ -30,6 +56,7 @@ export const MessageBubble = ({
   // retreat_photos.photoId), sendCommunityMessage never allows creating one
   // this way. Surfaced as a small placeholder rather than an empty bubble.
   const photoWasRemoved = !message.photo && message.content === null
+  const displayTime = useFormattedTime(message.createdAt)
 
   return (
     <div
@@ -47,7 +74,7 @@ export const MessageBubble = ({
             Admin
           </Badge>
         )}
-        <span>{formatTime(message.createdAt)}</span>
+        <span>{displayTime}</span>
       </div>
 
       <div
