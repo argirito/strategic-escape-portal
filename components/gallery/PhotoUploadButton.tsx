@@ -32,8 +32,7 @@ export const PhotoUploadButton = ({
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [progress, setProgress] = useState<UploadProgress | null>(null)
 
-  const handleFiles = async (files: FileList) => {
-    const fileArray = Array.from(files)
+  const handleFiles = async (fileArray: File[]) => {
     setProgress({ total: fileArray.length, completed: 0 })
 
     let successCount = 0
@@ -71,11 +70,20 @@ export const PhotoUploadButton = ({
   const handleFileInputChange = (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
-    const files = event.target.files
+    // Array.from copies the files out of the live FileList before it's
+    // reset below. input.files is a live reference, not a snapshot,
+    // resetting input.value clears the very same FileList object this
+    // already points to (confirmed directly, not assumed: capturing it
+    // first and checking its .length after the reset shows 0), not just
+    // the input's own property. A single <input>.files?.[0] extraction
+    // (see EventCoverUpload.tsx's own handleFileInputChange) sidesteps this
+    // by pulling the one File out immediately, same idea here, generalized
+    // to every selected file.
+    const fileArray = event.target.files ? Array.from(event.target.files) : []
     // Reset immediately so selecting the same file(s) again still fires
     // onChange.
     event.target.value = ''
-    if (files && files.length > 0) handleFiles(files)
+    if (fileArray.length > 0) handleFiles(fileArray)
   }
 
   const isUploading = progress !== null
