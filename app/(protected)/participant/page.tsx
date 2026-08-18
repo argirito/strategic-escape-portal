@@ -1,11 +1,13 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
+import Link from 'next/link'
 import { auth, signOut } from '@/auth'
 import { getIntakeAnswers, getParticipantItinerary } from './actions'
 import { getWaiverStatus } from './waiver/actions'
 import { IntakeAccordion } from './IntakeAccordion'
 import ParticipantItineraryCard from './ParticipantItineraryCard'
 import { Button } from '@/components/ui/button'
+import { CardWrapper } from '@/components/card-wrapper/CardWrapper'
 
 export const metadata: Metadata = {
   title: 'Your itinerary'
@@ -64,6 +66,15 @@ const ParticipantPage = async () => {
             Your itinerary isn&apos;t available yet.
           </p>
         )}
+
+        <CardWrapper
+          title="Photo gallery"
+          description="Share and browse photos from the retreat"
+        >
+          <Button asChild>
+            <Link href="/participant/gallery">Open gallery</Link>
+          </Button>
+        </CardWrapper>
       </div>
     </main>
   )

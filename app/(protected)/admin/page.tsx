@@ -78,6 +78,15 @@ const AdminPage = async () => {
             <Link href="/admin/itinerary/itineraries">Create Itinerary</Link>
           </Button>
         </CardWrapper>
+
+        <CardWrapper
+          title="Photo gallery"
+          description="View and moderate photos shared by a retreat"
+        >
+          <Button asChild>
+            <Link href="/admin/gallery">Open gallery</Link>
+          </Button>
+        </CardWrapper>
       </div>
     </main>
   )
