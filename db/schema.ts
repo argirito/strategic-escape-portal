@@ -213,3 +213,39 @@ export const retreatPhotos = pgTable('retreat_photos', {
     .notNull()
     .defaultNow()
 })
+
+// Feature 8: a shared chat-style thread per retreat. authorRole is stored
+// explicitly rather than derived from a join against users at render time,
+// same "denormalize what's read constantly and never changes" reasoning as
+// storing it directly here. photoId is nullable and ON DELETE SET NULL:
+// deleting a photo from the Gallery (retreat_photos, unchanged from Feature
+// 7) leaves this message's text (if it had any) intact and just drops the
+// image reference, no application code has to know about or coordinate
+// that cascade, Postgres does it. The inverse (deleting a message with a
+// photo also deletes the retreat_photos row and its blob) is application
+// logic in deleteCommunityMessage, not modeled here, Postgres has no way to
+// express "cascade only in this one direction."
+//
+// "content or photoId, not both null" is enforced in sendCommunityMessage
+// only, not a CHECK constraint, no table in this schema uses one, this
+// project's convention has consistently been validation at the Server
+// Action layer.
+export const communityMessages = pgTable('community_messages', {
+  id: text('id')
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID()),
+  retreatId: text('retreat_id')
+    .notNull()
+    .references(() => retreats.id, { onDelete: 'cascade' }),
+  authorUserId: text('author_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  authorRole: roleEnum('author_role').notNull(),
+  content: text('content'),
+  photoId: text('photo_id').references(() => retreatPhotos.id, {
+    onDelete: 'set null'
+  }),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+})

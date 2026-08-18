@@ -87,6 +87,15 @@ const AdminPage = async () => {
             <Link href="/admin/gallery">Open gallery</Link>
           </Button>
         </CardWrapper>
+
+        <CardWrapper
+          title="Community"
+          description="Chat with a retreat's participants and moderate messages"
+        >
+          <Button asChild>
+            <Link href="/admin/community">Open Community</Link>
+          </Button>
+        </CardWrapper>
       </div>
     </main>
   )

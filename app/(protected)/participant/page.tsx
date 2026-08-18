@@ -75,6 +75,15 @@ const ParticipantPage = async () => {
             <Link href="/participant/gallery">Open gallery</Link>
           </Button>
         </CardWrapper>
+
+        <CardWrapper
+          title="Community"
+          description="Chat with other participants and admins on the retreat"
+        >
+          <Button asChild>
+            <Link href="/participant/community">Open Community</Link>
+          </Button>
+        </CardWrapper>
       </div>
     </main>
   )

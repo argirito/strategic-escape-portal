@@ -7,18 +7,20 @@ import { participantProfiles, retreatPhotos, retreats, users } from '@/db/schema
 import { auth } from '@/auth'
 import { PhotoDayGroup, RetreatPhoto } from './types'
 
-type ResolvedRetreatAccess =
+export type ResolvedRetreatAccess =
   | { status: 'ok'; retreatId: string; userId: string; role: 'admin' | 'participant' }
   | { status: 'error'; message: string }
 
-// Shared by every action below: resolves which retreat this request is
-// allowed to touch, and by whom. A participant can only ever act on their
-// own retreat (from participant_profiles), never the requestedRetreatId
-// argument, that one only means anything for an admin, who can act on any
-// retreat that actually exists (same "reuse the admin active-retreat
-// pattern" this feature was asked to follow, see the itinerary wizard's
-// own retreat selection).
-const resolveRetreatAccess = async (
+// Shared by every action below (and, exported, by community/actions.ts too,
+// Feature 8 needs the exact same "which retreat can this session touch, and
+// as whom" resolution): resolves which retreat this request is allowed to
+// touch, and by whom. A participant can only ever act on their own retreat
+// (from participant_profiles), never the requestedRetreatId argument, that
+// one only means anything for an admin, who can act on any retreat that
+// actually exists (same "reuse the admin active-retreat pattern" this
+// feature was asked to follow, see the itinerary wizard's own retreat
+// selection).
+export const resolveRetreatAccess = async (
   requestedRetreatId?: string
 ): Promise<ResolvedRetreatAccess> => {
   const session = await auth()
