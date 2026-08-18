@@ -4,6 +4,16 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Images, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from '@/components/ui/alert-dialog'
 import { CardWrapper } from '@/components/card-wrapper/CardWrapper'
 import { Button } from '@/components/ui/button'
 import { deletePhoto } from '@/app/(protected)/gallery/actions'
@@ -42,9 +52,14 @@ export const PhotoGallery = ({
 }: PhotoGalleryProps) => {
   const router = useRouter()
   const [openPhoto, setOpenPhoto] = useState<GalleryPhoto | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<GalleryPhoto | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
 
-  const handleDelete = async (photo: GalleryPhoto) => {
+  const confirmDelete = async () => {
+    if (!deleteTarget) return
+
+    const photo = deleteTarget
+    setDeleteTarget(null)
     setDeletingId(photo.id)
     const result = await deletePhoto(photo.id)
     setDeletingId(null)
@@ -118,7 +133,7 @@ export const PhotoGallery = ({
                           className="absolute top-1 right-1 bg-background/80 hover:bg-background"
                           onClick={(event) => {
                             event.stopPropagation()
-                            handleDelete(photo)
+                            setDeleteTarget(photo)
                           }}
                         >
                           <Trash2 className="size-4" />
@@ -139,6 +154,29 @@ export const PhotoGallery = ({
           if (!open) setOpenPhoto(null)
         }}
       />
+
+      <AlertDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this photo?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the photo uploaded by{' '}
+              {deleteTarget?.uploadedByName}. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDelete}>
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </CardWrapper>
   )
 }
