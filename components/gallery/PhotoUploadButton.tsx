@@ -1,0 +1,115 @@
+'use client'
+
+import { useRef, useState } from 'react'
+import { ImagePlus, Loader2 } from 'lucide-react'
+import { toast } from 'sonner'
+import { uploadGalleryPhoto } from '@/lib/blob/uploadGalleryPhoto'
+import { confirmPhotoUpload } from '@/app/(protected)/gallery/actions'
+import { Button } from '@/components/ui/button'
+
+type PhotoUploadButtonProps = {
+  retreatId: string
+  onUploaded: () => void
+}
+
+type UploadProgress = {
+  total: number
+  completed: number
+}
+
+// Sequential, not Promise.all: keeps "completed" a simple, honest count
+// (parallel completion order isn't deterministic) and avoids firing many
+// simultaneous uploads from one multi-select. Each file is independent:
+// HEIC conversion (inside uploadGalleryPhoto) and the upload itself share
+// one progress indicator, per the spec, no separate "converting" state.
+// One file failing (conversion, validation, or upload) never stops the
+// rest of the batch, requirement 4's "IF the upload fails" is read as
+// per-file, not all-or-nothing.
+export const PhotoUploadButton = ({
+  retreatId,
+  onUploaded
+}: PhotoUploadButtonProps) => {
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [progress, setProgress] = useState<UploadProgress | null>(null)
+
+  const handleFiles = async (files: FileList) => {
+    const fileArray = Array.from(files)
+    setProgress({ total: fileArray.length, completed: 0 })
+
+    let successCount = 0
+    for (const file of fileArray) {
+      const uploadResult = await uploadGalleryPhoto(file, retreatId)
+
+      if (uploadResult.status === 'success') {
+        const confirmResult = await confirmPhotoUpload(
+          uploadResult.url,
+          retreatId
+        )
+        if (confirmResult.status === 'success') {
+          successCount += 1
+        } else {
+          toast.error(`${file.name}: ${confirmResult.message}`)
+        }
+      } else {
+        toast.error(`${file.name}: ${uploadResult.message}`)
+      }
+
+      setProgress((prev) =>
+        prev ? { ...prev, completed: prev.completed + 1 } : prev
+      )
+    }
+
+    setProgress(null)
+    if (successCount > 0) {
+      toast.success(
+        `${successCount} photo${successCount === 1 ? '' : 's'} uploaded.`
+      )
+      onUploaded()
+    }
+  }
+
+  const handleFileInputChange = (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const files = event.target.files
+    // Reset immediately so selecting the same file(s) again still fires
+    // onChange.
+    event.target.value = ''
+    if (files && files.length > 0) handleFiles(files)
+  }
+
+  const isUploading = progress !== null
+
+  return (
+    <>
+      <Button
+        type="button"
+        disabled={isUploading}
+        onClick={() => fileInputRef.current?.click()}
+      >
+        {isUploading && progress ? (
+          <>
+            <Loader2 className="size-4 animate-spin" />
+            Uploading {progress.completed}/{progress.total}...
+          </>
+        ) : (
+          <>
+            <ImagePlus className="size-4" />
+            Add photos
+          </>
+        )}
+      </Button>
+      {/* No capture attribute: leaves the OS's own choice between camera
+          and photo library intact, matching "selector de archivos/cámara"
+          as two options, not one forced. */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+        multiple
+        className="hidden"
+        onChange={handleFileInputChange}
+      />
+    </>
+  )
+}

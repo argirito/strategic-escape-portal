@@ -74,6 +74,7 @@ const resolveRetreatAccess = async (
 type GetRetreatPhotosState =
   | {
       status: 'success'
+      retreatId: string
       days: PhotoDayGroup[]
       currentUserId: string
       isAdmin: boolean
@@ -128,6 +129,7 @@ export const getRetreatPhotos = async (
 
   return {
     status: 'success',
+    retreatId: access.retreatId,
     days,
     currentUserId: access.userId,
     isAdmin: access.role === 'admin'
