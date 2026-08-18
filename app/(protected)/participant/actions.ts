@@ -25,6 +25,7 @@ export type ParticipantItineraryEvent = {
   id: string
   title: string
   description: string
+  imageUrl: string | null
   isGroupEvent: boolean
   day: string
   startTime: string
@@ -87,6 +88,7 @@ export const getParticipantItinerary =
         id: events.id,
         title: events.title,
         description: events.description,
+        imageUrl: events.imageUrl,
         isGroupEvent: events.isGroupEvent,
         start: participantsEvents.startDatetime,
         end: participantsEvents.endDatetime
@@ -104,6 +106,7 @@ export const getParticipantItinerary =
       id: row.id,
       title: row.title,
       description: row.description,
+      imageUrl: row.imageUrl,
       isGroupEvent: row.isGroupEvent,
       day: row.start.slice(0, 10),
       startTime: row.start.slice(11, 16),

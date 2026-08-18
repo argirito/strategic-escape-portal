@@ -510,10 +510,12 @@ const ItineraryWizard = ({
             <div
               className={cn(
                 'flex-1',
-                // 'event' needs the same room as 'participants': once the
-                // reuse picker and the Event details form sit side by side
-                // (ItineraryWizardEventSection.tsx) instead of stacked,
-                // lg:max-w-xl is too narrow for both to be usable at once.
+                // 'event' needs the same room as 'participants', for two
+                // independent reasons that now both apply: it hosts the
+                // Tiptap editor + cover upload, not just the narrow title/
+                // description form these widths were originally tuned for,
+                // and the reuse picker sits side by side with that form
+                // (ItineraryWizardEventSection.tsx) instead of stacked.
                 stage === 'participants' || stage === 'event'
                   ? 'lg:max-w-3xl'
                   : 'lg:max-w-xl'

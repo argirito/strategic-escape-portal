@@ -3,10 +3,11 @@ import { CardWrapper } from '@/components/card-wrapper/CardWrapper'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import { ReusableEvent, Retreat } from '../types'
 import { useCreateEvent } from './hooks/useCreateEvent'
 import { EventReusePicker } from './EventReusePicker'
+import { EventContentEditor } from '@/components/event-content/EventContentEditor'
+import { EventCoverUpload } from '@/components/event-content/EventCoverUpload'
 
 type ItineraryWizardEventSectionProps = {
   title: string
@@ -51,6 +52,12 @@ export const ItineraryWizardEventSection = ({
   const isUnchangedCopyTitle =
     copySourceTitle !== null && title.trim() === copySourceTitle.trim()
 
+  // An empty Tiptap document doesn't serialize to '' via tiptap-markdown
+  // (single blank paragraph nodes can round-trip to a lone newline or
+  // similar whitespace-only string depending on state), so this can't just
+  // check description === '' the way the old plain Textarea's value could.
+  const hasContent = description.trim().length > 0
+
   return (
     // order puts the form first on mobile (an admin who already knows they
     // want a blank event shouldn't have to scroll past every reusable one
@@ -79,14 +86,13 @@ export const ItineraryWizardEventSection = ({
               Event details
             </span>
           }
-          // description={`Retreat: ${selectedRetreat.name} (${selectedRetreat.startDate} to ${selectedRetreat.endDate})`}
           footer={
             <div className="flex flex-col gap-2 w-full">
               <Button
                 type="submit"
                 disabled={
                   !title.trim() ||
-                  !description.trim() ||
+                  !hasContent ||
                   isUnchangedCopyTitle ||
                   isCreatingEvent
                 }
@@ -134,28 +140,21 @@ export const ItineraryWizardEventSection = ({
             </div>
 
             <div className="flex flex-col gap-2">
-              <Label htmlFor="description">Description</Label>
-              <Textarea
-                id="description"
-                name="description"
-                required
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
-              />
+              <Label htmlFor="description-editor">Description</Label>
+              <EventContentEditor value={description} onChange={setDescription} />
+              {/* Mirrors the editor's Markdown output into the form's own
+                  FormData submission, useCreateEvent/createEvent keep reading
+                  title/description/imageUrl as plain strings, unchanged. */}
+              <input type="hidden" name="description" value={description} />
             </div>
 
             <div className="flex flex-col gap-2">
-              <Label htmlFor="imageUrl" className="flex items-center gap-2">
+              <Label className="flex items-center gap-2">
                 <ImageIcon className="size-4" />
-                Image URL (optional)
+                Event cover (optional)
               </Label>
-              <Input
-                id="imageUrl"
-                name="imageUrl"
-                type="text"
-                value={imageUrl}
-                onChange={(event) => setImageUrl(event.target.value)}
-              />
+              <EventCoverUpload value={imageUrl} onChange={setImageUrl} />
+              <input type="hidden" name="imageUrl" value={imageUrl} />
             </div>
           </div>
         </CardWrapper>

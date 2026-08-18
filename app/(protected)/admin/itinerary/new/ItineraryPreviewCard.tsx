@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { CalendarDays, Pencil, Trash2, X } from 'lucide-react'
 import { CardWrapper } from '@/components/card-wrapper/CardWrapper'
 import { Button } from '@/components/ui/button'
@@ -11,6 +12,7 @@ import {
 import { cn } from '@/lib/utils'
 import { ItineraryEvent, Retreat } from '../types'
 import { RetreatDayTabs } from './RetreatDayTabs'
+import { EventContentDialog } from '@/components/event-content/EventContentDialog'
 
 type ItineraryPreviewCardProps = {
   retreat: Retreat
@@ -72,14 +74,27 @@ export const ItineraryPreviewCard = ({
         ) ?? null)
       : null
 
+  // Requirement 17: clicking an event row anywhere outside the edit/cancel/
+  // delete icons opens the full content Dialog. Those icon buttons stop
+  // propagation below so their own clicks never also open it.
+  const [contentEvent, setContentEvent] = useState<ItineraryEvent | null>(null)
+
   const renderEvent = (event: ItineraryEvent) => {
     const isActive = event.id === activeEventId
 
     return (
       <div
         key={event.id}
+        role="button"
+        tabIndex={0}
+        onClick={() => setContentEvent(event)}
+        onKeyDown={(keyboardEvent) => {
+          if (keyboardEvent.key === 'Enter' || keyboardEvent.key === ' ') {
+            setContentEvent(event)
+          }
+        }}
         className={cn(
-          'flex items-start justify-between gap-2 rounded-md border p-3',
+          'flex cursor-pointer items-start justify-between gap-2 rounded-md border p-3',
           isActive && 'bg-brand-rose-100'
         )}
       >
@@ -97,7 +112,10 @@ export const ItineraryPreviewCard = ({
         </div>
 
         {(onEditClick || onCancelEditClick || onDeleteClick) && (
-          <div className="flex shrink-0 gap-1">
+          <div
+            className="flex shrink-0 gap-1"
+            onClick={(iconAreaEvent) => iconAreaEvent.stopPropagation()}
+          >
             {isActive && onCancelEditClick ? (
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -183,6 +201,13 @@ export const ItineraryPreviewCard = ({
           )}
         </div>
       </div>
+
+      <EventContentDialog
+        event={contentEvent}
+        onOpenChange={(open) => {
+          if (!open) setContentEvent(null)
+        }}
+      />
     </CardWrapper>
   )
 }
