@@ -98,7 +98,17 @@ export const CommunityThread = ({
     // content changes what "near the bottom" means for the *next* check,
     // this has to reflect where the user actually was a moment ago.
     const wasNearBottom = isNearBottom()
-    setMessages((prev) => [...prev, ...incoming])
+    setMessages((prev) => {
+      // Deduplicated by id, not just appended: confirmed directly that two
+      // overlapping poll() calls (e.g. right after a visibility change
+      // interrupts an in-flight one) can both resolve against the same
+      // "latest loaded" cursor and both come back with the same message,
+      // this is the safety net that stops it from rendering twice
+      // regardless of what caused the overlap.
+      const existingIds = new Set(prev.map((message) => message.id))
+      const deduped = incoming.filter((message) => !existingIds.has(message.id))
+      return [...prev, ...deduped]
+    })
     if (wasNearBottom) scrollToBottom()
   }
 
@@ -121,13 +131,21 @@ export const CommunityThread = ({
       if (result.status === 'success') appendIncomingMessages(result.messages)
     }
 
-    const startPolling = () => {
-      poll()
-      intervalId = setInterval(poll, POLL_INTERVAL_MS)
-    }
     const stopPolling = () => {
       if (intervalId) clearInterval(intervalId)
       intervalId = null
+    }
+    // Idempotent: always clears any interval already running before
+    // starting a new one. Confirmed directly that visibilitychange can
+    // fire more than once for "now visible" without a "now hidden" in
+    // between (a stray extra event, or this same handler still processing
+    // a previous one), without this guard each such firing left its own
+    // setInterval running forever, only the last one's id was still
+    // reachable to ever clear.
+    const startPolling = () => {
+      stopPolling()
+      poll()
+      intervalId = setInterval(poll, POLL_INTERVAL_MS)
     }
 
     if (document.visibilityState === 'visible') startPolling()
@@ -165,7 +183,16 @@ export const CommunityThread = ({
     }
 
     setHasMore(result.hasMore)
-    setMessages((prev) => [...result.messages, ...prev])
+    setMessages((prev) => {
+      // Same id-dedup safety net as appendIncomingMessages: a poll landing
+      // between this request starting and resolving could already have
+      // appended one of these, prepending it again would duplicate it.
+      const existingIds = new Set(prev.map((message) => message.id))
+      const deduped = result.messages.filter(
+        (message) => !existingIds.has(message.id)
+      )
+      return [...deduped, ...prev]
+    })
 
     // Keeps whatever the user was already looking at in the same visual
     // spot: the newly prepended messages push it down by exactly the
@@ -179,7 +206,14 @@ export const CommunityThread = ({
   }
 
   const handleSent = (message: CommunityMessage) => {
-    setMessages((prev) => [...prev, message])
+    // Same id-dedup safety net as appendIncomingMessages: a poll tick that
+    // started just before this send resolved could already have fetched
+    // and appended this exact message by the time this callback runs.
+    setMessages((prev) =>
+      prev.some((existing) => existing.id === message.id)
+        ? prev
+        : [...prev, message]
+    )
     scrollToBottom()
   }
 
