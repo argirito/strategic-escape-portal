@@ -453,7 +453,16 @@ const ItineraryWizard = ({
       <div
         className={cn(
           'mx-auto flex flex-col gap-8',
-          stage === 'retreat' ? 'max-w-xl' : 'max-w-6xl'
+          stage === 'retreat'
+            ? 'max-w-xl'
+            : // 'event' needs more than max-w-6xl: the reuse picker
+              // (lg:w-80) and the event form now sit side by side inside
+              // their own column (see the lg:max-w-5xl below), on top of
+              // the retreat sidebar next to that, max-w-6xl left the form
+              // squeezed under 450px wide.
+              stage === 'event'
+              ? 'max-w-[90rem]'
+              : 'max-w-6xl'
         )}
       >
         <div className="flex items-center justify-between">
@@ -510,15 +519,17 @@ const ItineraryWizard = ({
             <div
               className={cn(
                 'flex-1',
-                // 'event' needs the same room as 'participants', for two
-                // independent reasons that now both apply: it hosts the
-                // Tiptap editor + cover upload, not just the narrow title/
-                // description form these widths were originally tuned for,
-                // and the reuse picker sits side by side with that form
-                // (ItineraryWizardEventSection.tsx) instead of stacked.
-                stage === 'participants' || stage === 'event'
-                  ? 'lg:max-w-3xl'
-                  : 'lg:max-w-xl'
+                // 'event' needs more room than 'participants': it's not
+                // just the Tiptap editor + cover upload instead of the
+                // original narrow title/description form, the reuse
+                // picker (lg:w-80) also sits side by side with that form
+                // now (ItineraryWizardEventSection.tsx) instead of
+                // stacked, lg:max-w-3xl left the form under 450px wide.
+                stage === 'event'
+                  ? 'lg:max-w-5xl'
+                  : stage === 'participants'
+                    ? 'lg:max-w-3xl'
+                    : 'lg:max-w-xl'
               )}
             >
               {stage === 'event' && (
