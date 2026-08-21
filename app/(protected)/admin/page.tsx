@@ -1,9 +1,9 @@
 import type { Metadata } from 'next'
 import { Info } from 'lucide-react'
-import { auth, signOut } from '@/auth'
 import { db } from '@/db'
 import { retreats } from '@/db/schema'
 import { CardWrapper } from '@/components/card-wrapper/CardWrapper'
+import { DashboardHeader } from '@/components/layout/DashboardHeader'
 import { Button } from '@/components/ui/button'
 import {
   Tooltip,
@@ -17,8 +17,6 @@ export const metadata: Metadata = {
 }
 
 const AdminPage = async () => {
-  const session = await auth()
-
   // Cheapest existence check, the invite form requires selecting a retreat,
   // so there's nothing useful to do there without at least one.
   const [someRetreat] = await db.select({ id: retreats.id }).from(retreats).limit(1)
@@ -27,26 +25,7 @@ const AdminPage = async () => {
   return (
     <main className="min-h-screen bg-brand-rose-300 px-4 py-12">
       <div className="mx-auto flex max-w-2xl flex-col gap-8">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="font-heading text-3xl text-foreground">
-              Admin dashboard
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Signed in as {session?.user?.email} (admin)
-            </p>
-          </div>
-          <form
-            action={async () => {
-              'use server'
-              await signOut({ redirectTo: '/login' })
-            }}
-          >
-            <Button type="submit" variant="outline">
-              Sign out
-            </Button>
-          </form>
-        </div>
+        <DashboardHeader title="Admin dashboard" />
         <CardWrapper
           title="Participants"
           description="Invite new participants to the retreat"
