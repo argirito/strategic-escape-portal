@@ -10,6 +10,13 @@ import { Button } from '@/components/ui/button'
 type PhotoUploadButtonProps = {
   retreatId: string
   onUploaded: () => void
+  // 'default' (admin, and desktop participant): the usual labeled button.
+  // 'fab': icon-only, circular, fixed bottom-right, per direct feedback
+  // that a labeled button sitting inside the card header looked out of
+  // place on mobile once the gallery itself went full-screen. The caller
+  // decides which one is actually visible at which breakpoint (see
+  // PhotoGallery.tsx), this prop only controls this button's own look.
+  variant?: 'default' | 'fab'
 }
 
 type UploadProgress = {
@@ -27,7 +34,8 @@ type UploadProgress = {
 // per-file, not all-or-nothing.
 export const PhotoUploadButton = ({
   retreatId,
-  onUploaded
+  onUploaded,
+  variant = 'default'
 }: PhotoUploadButtonProps) => {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [progress, setProgress] = useState<UploadProgress | null>(null)
@@ -87,19 +95,33 @@ export const PhotoUploadButton = ({
   }
 
   const isUploading = progress !== null
+  const isFab = variant === 'fab'
 
   return (
     <>
       <Button
         type="button"
+        size={isFab ? 'icon' : 'default'}
+        aria-label={isFab ? 'Add photos' : undefined}
         disabled={isUploading}
         onClick={() => fileInputRef.current?.click()}
+        className={
+          isFab
+            ? 'fixed right-4 bottom-20 z-40 size-14 rounded-full md:hidden'
+            : undefined
+        }
       >
-        {isUploading && progress ? (
-          <>
-            <Loader2 className="size-4 animate-spin" />
-            Uploading {progress.completed}/{progress.total}...
-          </>
+        {isUploading ? (
+          isFab ? (
+            <Loader2 className="size-6 animate-spin" />
+          ) : (
+            <>
+              <Loader2 className="size-4 animate-spin" />
+              Uploading {progress.completed}/{progress.total}...
+            </>
+          )
+        ) : isFab ? (
+          <ImagePlus className="size-6" />
         ) : (
           <>
             <ImagePlus className="size-4" />
