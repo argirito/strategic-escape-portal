@@ -72,9 +72,15 @@ export const AnnouncementBell = () => {
 
   if (pathname === '/participant/waiver') return null
 
+  // Always refetches on open, not just the first time: confirmed directly
+  // that with the old "only if items === null" guard, an announcement
+  // created after the dialog had already been opened once (e.g. picked up
+  // by the badge's 3s polling) never showed up in the list until a full
+  // page reload, the list was cached forever after its first fetch.
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen)
-    if (nextOpen && items === null) {
+    if (nextOpen) {
+      setExpandedId(null)
       getAnnouncements().then((result) => {
         if (result.status === 'success') setItems(result.announcements)
       })
@@ -161,10 +167,8 @@ export const AnnouncementBell = () => {
                       />
                       <span
                         className={cn(
-                          'flex-1',
-                          item.isRead
-                            ? 'text-muted-foreground'
-                            : 'font-medium text-foreground'
+                          'flex-1 text-base font-semibold',
+                          item.isRead ? 'text-muted-foreground' : 'text-foreground'
                         )}
                       >
                         {item.title}
@@ -173,7 +177,7 @@ export const AnnouncementBell = () => {
                     {isExpanded && (
                       <p
                         className={cn(
-                          'pl-6 text-sm whitespace-pre-wrap',
+                          'pl-6 text-sm font-normal whitespace-pre-wrap',
                           item.isRead ? 'text-muted-foreground' : 'text-foreground/80'
                         )}
                       >
