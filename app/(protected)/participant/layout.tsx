@@ -21,12 +21,13 @@ const ParticipantLayout = async ({
 
   return (
     <>
-      {/* pb-20 clears the fixed bottom nav's height (ParticipantBottomNav
-          self-hides on /participant/waiver, but the padding staying applied
-          there too is harmless, that page has no content near the bottom
-          edge anyway) plus its own safe-area padding, centralized here
-          instead of repeated on every participant page. */}
-      <div className="pb-20">{children}</div>
+      {/* pb-16 clears the fixed bottom nav's height plus its own safe-area
+          padding (ParticipantBottomNav self-hides on /participant/waiver,
+          the padding staying applied there too is harmless, that page has
+          no content near the bottom edge anyway), centralized here instead
+          of repeated on every participant page. md:pb-0 since the nav
+          itself is mobile-only (md:hidden). */}
+      <div className="pb-16 md:pb-0">{children}</div>
       <ParticipantBottomNav />
     </>
   )
