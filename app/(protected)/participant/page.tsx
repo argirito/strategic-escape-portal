@@ -1,12 +1,9 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
 import { getIntakeAnswers, getParticipantItinerary } from './actions'
 import { getWaiverStatus } from './waiver/actions'
 import { IntakeAccordion } from './IntakeAccordion'
 import ParticipantItineraryCard from './ParticipantItineraryCard'
-import { Button } from '@/components/ui/button'
-import { CardWrapper } from '@/components/card-wrapper/CardWrapper'
 import { DashboardHeader } from '@/components/layout/DashboardHeader'
 
 export const metadata: Metadata = {
@@ -28,11 +25,25 @@ const ParticipantPage = async () => {
   ])
 
   return (
-    <main className="min-h-screen bg-brand-rose-300 px-4 py-12">
+    <main className="min-h-screen bg-brand-rose-300 px-4 pt-4 pb-12 md:pt-12">
       <div className="mx-auto flex max-w-2xl flex-col gap-8">
-        <DashboardHeader title="Your itinerary" />
+        {/* Hidden on mobile: this page's whole header (avatar, email, sign
+            out) is now redundant with the Profile tab, reported live by the
+            user. Still shown on desktop, where there's no bottom nav (it's
+            md:hidden) offering that same path. */}
+        <div className="hidden md:block">
+          <DashboardHeader title="Your itinerary" />
+        </div>
 
-        <IntakeAccordion initialAnswers={intakeAnswers} />
+        {/* Same reasoning, also hidden on mobile per "solo debería aparecer
+            el itinerario". Only the preferredName/flightInfo subset of this
+            actually lives on the Profile tab, the rest (emergency contact,
+            medical conditions, special needs, allergies) has no other
+            mobile entry point right now, flagged to the user rather than
+            silently creating an access gap. */}
+        <div className="hidden md:block">
+          <IntakeAccordion initialAnswers={intakeAnswers} />
+        </div>
 
         {itinerary.status === 'success' ? (
           <ParticipantItineraryCard
@@ -44,24 +55,6 @@ const ParticipantPage = async () => {
             Your itinerary isn&apos;t available yet.
           </p>
         )}
-
-        <CardWrapper
-          title="Photo gallery"
-          description="Share and browse photos from the retreat"
-        >
-          <Button asChild>
-            <Link href="/participant/gallery">Open gallery</Link>
-          </Button>
-        </CardWrapper>
-
-        <CardWrapper
-          title="Community"
-          description="Chat with other participants and admins on the retreat"
-        >
-          <Button asChild>
-            <Link href="/participant/community">Open Community</Link>
-          </Button>
-        </CardWrapper>
       </div>
     </main>
   )

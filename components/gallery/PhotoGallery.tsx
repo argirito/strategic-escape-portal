@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Images, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,6 +39,12 @@ type PhotoGalleryProps = {
   days: GalleryDayGroup[]
   currentUserId: string
   isAdmin: boolean
+  // Default false (admin's usage, unchanged): title + inline upload button
+  // always shown. true (participant's mobile page): title and the inline
+  // button row are hidden below md, replaced by a floating circular upload
+  // button, per direct feedback that the header-bar button looked out of
+  // place once the gallery itself became a full-screen mobile view.
+  fullHeight?: boolean
 }
 
 // days is a plain prop, not seeded into useState: router.refresh() below
@@ -48,7 +55,8 @@ export const PhotoGallery = ({
   retreatId,
   days,
   currentUserId,
-  isAdmin
+  isAdmin,
+  fullHeight = false
 }: PhotoGalleryProps) => {
   const router = useRouter()
   const [openPhoto, setOpenPhoto] = useState<GalleryPhoto | null>(null)
@@ -76,21 +84,42 @@ export const PhotoGallery = ({
   return (
     <CardWrapper
       title={
-        <span className="flex items-center gap-2">
+        <span
+          className={cn(
+            'flex items-center gap-2',
+            fullHeight && 'hidden md:flex'
+          )}
+        >
           <Images className="size-4" />
           Photo gallery
         </span>
       }
+      className={fullHeight ? 'flex flex-1 flex-col' : undefined}
+      contentClassName={fullHeight ? 'flex flex-1 flex-col min-h-0' : undefined}
     >
-      <div className="flex flex-col gap-6">
-        <div className="flex justify-end">
+      <div className={cn('flex flex-col gap-6', fullHeight && 'flex-1 min-h-0')}>
+        <div className={cn('flex justify-end', fullHeight && 'hidden md:flex')}>
           <PhotoUploadButton
             retreatId={retreatId}
             onUploaded={() => router.refresh()}
           />
         </div>
 
-        {days.length === 0 ? (
+        {fullHeight && (
+          <PhotoUploadButton
+            retreatId={retreatId}
+            onUploaded={() => router.refresh()}
+            variant="fab"
+          />
+        )}
+
+        <div
+          className={cn(
+            'flex flex-col gap-6',
+            fullHeight && 'flex-1 min-h-0 overflow-y-auto'
+          )}
+        >
+          {days.length === 0 ? (
           <p className="text-sm text-muted-foreground">No photos yet.</p>
         ) : (
           days.map((group) => (
@@ -145,7 +174,8 @@ export const PhotoGallery = ({
               </div>
             </div>
           ))
-        )}
+          )}
+        </div>
       </div>
 
       <PhotoModal

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Loader2, MessageCircle } from 'lucide-react'
 import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -35,6 +36,12 @@ type CommunityThreadProps = {
   initialHasMore: boolean
   currentUserId: string
   isAdmin: boolean
+  // Default (false, admin's usage): message list capped at max-h-[60vh]
+  // inside a normal-flow card. true (participant's mobile page): grows to
+  // fill whatever height its flex-column ancestor gives it instead, so the
+  // thread actually fills the screen instead of leaving empty space below
+  // a capped card.
+  fullHeight?: boolean
 }
 
 // messages is real client state here, not a plain prop refreshed via
@@ -47,7 +54,8 @@ export const CommunityThread = ({
   initialMessages,
   initialHasMore,
   currentUserId,
-  isAdmin
+  isAdmin,
+  fullHeight = false
 }: CommunityThreadProps) => {
   const [messages, setMessages] = useState(initialMessages)
   const [hasMore, setHasMore] = useState(initialHasMore)
@@ -239,8 +247,10 @@ export const CommunityThread = ({
           Community
         </span>
       }
+      className={fullHeight ? 'flex flex-1 flex-col' : undefined}
+      contentClassName={fullHeight ? 'flex flex-1 flex-col min-h-0' : undefined}
     >
-      <div className="flex flex-col gap-4">
+      <div className={cn('flex flex-col gap-4', fullHeight && 'flex-1 min-h-0')}>
         {hasMore && (
           <Button
             type="button"
@@ -263,7 +273,10 @@ export const CommunityThread = ({
 
         <div
           ref={containerRef}
-          className="flex max-h-[60vh] min-h-[300px] flex-col gap-4 overflow-y-auto"
+          className={cn(
+            'flex flex-col gap-4 overflow-y-auto',
+            fullHeight ? 'flex-1 min-h-0' : 'max-h-[60vh] min-h-[300px]'
+          )}
         >
           {messages.length === 0 ? (
             <p className="text-sm text-muted-foreground">

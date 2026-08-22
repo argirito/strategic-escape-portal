@@ -18,6 +18,11 @@ import { Textarea } from '@/components/ui/textarea'
 
 type IntakeAccordionProps = {
   initialAnswers: IntakeAnswers
+  // false (default, /participant's own usage): collapsed, a secondary
+  // section under the itinerary. true (the profile page's usage): this is
+  // the main content of that page, starting collapsed left it looking
+  // empty ("se queda muy pobre"), reported live.
+  defaultOpen?: boolean
 }
 
 const FIELDS: {
@@ -45,7 +50,10 @@ const FIELDS: {
   { key: 'allergies', label: 'Allergies', multiline: true }
 ]
 
-export const IntakeAccordion = ({ initialAnswers }: IntakeAccordionProps) => {
+export const IntakeAccordion = ({
+  initialAnswers,
+  defaultOpen = false
+}: IntakeAccordionProps) => {
   const [answers, setAnswers] = useState<IntakeAnswers>(initialAnswers)
   const [isPending, startTransition] = useTransition()
 
@@ -67,7 +75,11 @@ export const IntakeAccordion = ({ initialAnswers }: IntakeAccordionProps) => {
   return (
     <Card>
       <CardContent>
-        <Accordion type="single" collapsible>
+        <Accordion
+          type="single"
+          collapsible
+          defaultValue={defaultOpen ? 'additional-info' : undefined}
+        >
           <AccordionItem value="additional-info">
             <AccordionTrigger>Additional info</AccordionTrigger>
             <AccordionContent>

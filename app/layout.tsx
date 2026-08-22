@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { Archivo, Libre_Baskerville, Open_Sans } from 'next/font/google'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -41,6 +41,14 @@ export const metadata: Metadata = {
         '(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)'
     }
   }
+}
+
+// viewportFit: 'cover' lets the page draw under the iOS home indicator
+// area, without it env(safe-area-inset-*) always resolves to 0, needed for
+// ParticipantBottomNav to actually clear that area in an installed PWA
+// rather than just assuming a hardcoded padding value.
+export const viewport: Viewport = {
+  viewportFit: 'cover'
 }
 
 export default function RootLayout({
