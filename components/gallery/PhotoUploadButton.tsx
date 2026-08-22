@@ -107,7 +107,7 @@ export const PhotoUploadButton = ({
         onClick={() => fileInputRef.current?.click()}
         className={
           isFab
-            ? 'fixed right-4 bottom-20 z-40 size-14 rounded-full md:hidden'
+            ? 'fixed right-6 bottom-24 z-40 size-14 rounded-full md:hidden'
             : undefined
         }
       >
