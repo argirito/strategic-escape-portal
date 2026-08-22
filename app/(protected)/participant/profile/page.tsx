@@ -35,7 +35,7 @@ const ProfilePage = async () => {
   return (
     <main className="min-h-screen bg-brand-rose-300 px-4 py-12">
       <div className="mx-auto flex max-w-2xl flex-col gap-8">
-        <div className="flex items-stretch gap-4">
+        <div className="flex items-center gap-4">
           <AvatarButton avatarUrl={session?.user?.image ?? null} size="large" />
           <div className="flex flex-col justify-center">
             <h1 className="font-heading text-3xl text-foreground">

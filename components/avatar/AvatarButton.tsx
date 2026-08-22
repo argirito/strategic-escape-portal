@@ -7,10 +7,14 @@ import { AvatarUploadModal } from './AvatarUploadModal'
 
 type AvatarButtonProps = {
   avatarUrl: string | null
-  // 'default' (48px, DashboardHeader's own usage) or 'large' (stretches to
-  // match the height of a flex sibling, e.g. a title+subtitle block, see
-  // participant/profile/page.tsx where the photo is meant to be the more
-  // prominent element on that page specifically, not the two dashboards).
+  // 'default' (48px, DashboardHeader's own usage) or 'large' (96px, fixed:
+  // see participant/profile/page.tsx, where the photo is meant to be the
+  // more prominent element on that page specifically, not the two
+  // dashboards). Not a dynamic stretch-to-match-sibling-height: confirmed
+  // directly that align-self: stretch combined with aspect-ratio on a flex
+  // row with no fixed container height produces unstable, runaway sizing
+  // (the avatar rendered nearly full-viewport). A fixed size is simpler and
+  // predictable regardless of how long the adjacent title/email text is.
   size?: 'default' | 'large'
 }
 
@@ -32,7 +36,7 @@ export const AvatarButton = ({
         onClick={() => setOpen(true)}
         className={cn(
           'flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-input bg-muted transition-opacity hover:opacity-80',
-          isLarge ? 'aspect-square self-stretch' : 'size-12'
+          isLarge ? 'size-24' : 'size-12'
         )}
       >
         {avatarUrl ? (
