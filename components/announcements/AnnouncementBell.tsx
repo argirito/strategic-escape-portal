@@ -2,14 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
-import { Bell } from 'lucide-react'
+import { Bell, Info } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger
-} from '@/components/ui/accordion'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import {
   getAnnouncements,
@@ -31,6 +25,7 @@ export const AnnouncementBell = () => {
   const [open, setOpen] = useState(false)
   const [count, setCount] = useState(0)
   const [items, setItems] = useState<AnnouncementListItem[] | null>(null)
+  const [expandedId, setExpandedId] = useState<string | null>(null)
 
   // Polls the unread count every 3s while the tab is visible, paused via
   // the Page Visibility API when it isn't, same pattern (and the same
@@ -86,9 +81,13 @@ export const AnnouncementBell = () => {
     }
   }
 
-  // Only decrements the badge the first time a given announcement is
-  // expanded, re-expanding an already-read one is a no-op.
-  const handleExpand = (announcementId: string) => {
+  // Toggles which single bubble is expanded (clicking the open one closes
+  // it, clicking another switches to it). Marking as read only happens the
+  // first time a given announcement is expanded, re-expanding an
+  // already-read one is a no-op for the count/backend call.
+  const handleToggle = (announcementId: string) => {
+    setExpandedId((prev) => (prev === announcementId ? null : announcementId))
+
     const target = items?.find((item) => item.id === announcementId)
     if (!target || target.isRead) return
 
@@ -131,35 +130,60 @@ export const AnnouncementBell = () => {
               No announcements yet.
             </p>
           ) : (
-            <Accordion
-              type="single"
-              collapsible
-              onValueChange={(value) => {
-                if (value) handleExpand(value)
-              }}
-              className="max-h-[60vh] overflow-y-auto"
-            >
-              {items.map((item) => (
-                <AccordionItem key={item.id} value={item.id}>
-                  <AccordionTrigger
-                    className={cn(!item.isRead && 'font-semibold')}
+            <div className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto">
+              {items.map((item) => {
+                const isExpanded = expandedId === item.id
+                return (
+                  // Same rounded-pill shape and fill/outline treatment as
+                  // RetreatDayTabs.tsx's day pills, reused rather than
+                  // reinvented, per direct feedback wanting the same "bubble"
+                  // look as the itinerary. Unread uses a light blue fill
+                  // (sky-100, not this project's brand teal/rose, a
+                  // deliberate one-off for an "unread" signal distinct from
+                  // brand color) with dark title text; read fades to the
+                  // existing muted/gray token, same as a browsed-away tab.
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleToggle(item.id)}
+                    className={cn(
+                      'flex flex-col gap-1 rounded-2xl px-4 py-3 text-left transition-colors',
+                      item.isRead ? 'bg-muted' : 'bg-sky-100'
+                    )}
                   >
                     <span className="flex items-center gap-2">
-                      {!item.isRead && (
-                        <span
-                          aria-hidden="true"
-                          className="size-2 shrink-0 rounded-full bg-primary"
-                        />
-                      )}
-                      {item.title}
+                      <Info
+                        aria-hidden="true"
+                        className={cn(
+                          'size-4 shrink-0',
+                          item.isRead ? 'text-muted-foreground' : 'text-foreground'
+                        )}
+                      />
+                      <span
+                        className={cn(
+                          'flex-1',
+                          item.isRead
+                            ? 'text-muted-foreground'
+                            : 'font-medium text-foreground'
+                        )}
+                      >
+                        {item.title}
+                      </span>
                     </span>
-                  </AccordionTrigger>
-                  <AccordionContent>
-                    <p className="whitespace-pre-wrap">{item.body}</p>
-                  </AccordionContent>
-                </AccordionItem>
-              ))}
-            </Accordion>
+                    {isExpanded && (
+                      <p
+                        className={cn(
+                          'pl-6 text-sm whitespace-pre-wrap',
+                          item.isRead ? 'text-muted-foreground' : 'text-foreground/80'
+                        )}
+                      >
+                        {item.body}
+                      </p>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
           )}
         </DialogContent>
       </Dialog>
