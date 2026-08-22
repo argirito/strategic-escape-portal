@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { auth } from '@/auth'
 import { ParticipantBottomNav } from '@/components/layout/ParticipantBottomNav'
+import { ServiceWorkerRegistration } from '@/components/layout/ServiceWorkerRegistration'
 
 // Independent of proxy.ts: re-checks the session on every request to this
 // subtree so a bypassed proxy (see proxy.ts comment) still can't grant access.
@@ -29,6 +30,7 @@ const ParticipantLayout = async ({
           itself is mobile-only (md:hidden). */}
       <div className="pb-16 md:pb-0">{children}</div>
       <ParticipantBottomNav />
+      <ServiceWorkerRegistration />
     </>
   )
 }
