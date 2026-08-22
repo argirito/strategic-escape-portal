@@ -53,7 +53,7 @@ const ProfilePage = async () => {
           </div>
         </div>
 
-        <IntakeAccordion initialAnswers={intakeAnswers} />
+        <IntakeAccordion initialAnswers={intakeAnswers} defaultOpen />
 
         <form
           action={async () => {
