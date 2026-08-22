@@ -14,6 +14,10 @@ type CardWrapperProps = {
   children: React.ReactNode
   footer?: React.ReactNode
   className?: string
+  // Separate from className (which only reaches the outer Card): needed so
+  // a caller can make CardContent itself a flex-growing element (e.g.
+  // Community's fullHeight mode), not just resize the Card shell around it.
+  contentClassName?: string
 }
 
 const CardWrapper = ({
@@ -21,7 +25,8 @@ const CardWrapper = ({
   description,
   children,
   footer,
-  className
+  className,
+  contentClassName
 }: CardWrapperProps) => {
   return (
     <Card className={cn(className)}>
@@ -29,7 +34,7 @@ const CardWrapper = ({
         <CardTitle className="font-heading">{title}</CardTitle>
         {description && <CardDescription>{description}</CardDescription>}
       </CardHeader>
-      <CardContent>{children}</CardContent>
+      <CardContent className={cn(contentClassName)}>{children}</CardContent>
       {footer && <CardFooter>{footer}</CardFooter>}
     </Card>
   )
