@@ -7,7 +7,8 @@ import {
   pgTable,
   primaryKey,
   text,
-  timestamp
+  timestamp,
+  unique
 } from 'drizzle-orm/pg-core'
 import type { AdapterAccountType } from 'next-auth/adapters'
 
@@ -245,6 +246,70 @@ export const communityMessages = pgTable('community_messages', {
   photoId: text('photo_id').references(() => retreatPhotos.id, {
     onDelete: 'set null'
   }),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+})
+
+// Feature 12 (Tablon de anuncios / Web Push). participantId in both
+// announcementReads and pushSubscriptions references users.id directly,
+// not participant_profiles.id, same established convention as
+// participantsEvents.participantId and retreatPhotos.uploadedByUserId
+// above: a participant is a users row with role = 'participant'.
+export const announcements = pgTable('announcements', {
+  id: text('id')
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID()),
+  retreatId: text('retreat_id')
+    .notNull()
+    .references(() => retreats.id, { onDelete: 'cascade' }),
+  createdByAdminId: text('created_by_admin_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+})
+
+// Presence of a row for (announcementId, participantId) means read,
+// absence means unread, no boolean column. The unique constraint is what
+// makes "mark as read" idempotent, an onConflictDoNothing insert rather
+// than needing a select-then-insert check.
+export const announcementReads = pgTable(
+  'announcement_reads',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    announcementId: text('announcement_id')
+      .notNull()
+      .references(() => announcements.id, { onDelete: 'cascade' }),
+    participantId: text('participant_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    readAt: timestamp('read_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+  },
+  (table) => [unique().on(table.announcementId, table.participantId)]
+)
+
+// unique() on participantId: only one active device/subscription per
+// participant, a new subscribe replaces the old one (upsert on this same
+// unique column) rather than accumulating rows, per the spec.
+export const pushSubscriptions = pgTable('push_subscriptions', {
+  id: text('id')
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID()),
+  participantId: text('participant_id')
+    .notNull()
+    .unique()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  endpoint: text('endpoint').notNull(),
+  p256dh: text('p256dh').notNull(),
+  auth: text('auth').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()
     .defaultNow()

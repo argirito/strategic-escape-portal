@@ -6,6 +6,7 @@ import { getIntakeAnswers } from '../actions'
 import { AvatarButton } from '@/components/avatar/AvatarButton'
 import { Button } from '@/components/ui/button'
 import { IntakeAccordion } from '../IntakeAccordion'
+import { PushPermissionToggle } from '@/components/announcements/PushPermissionToggle'
 
 export const metadata: Metadata = {
   title: 'Your profile'
@@ -54,6 +55,8 @@ const ProfilePage = async () => {
         </div>
 
         <IntakeAccordion initialAnswers={intakeAnswers} defaultOpen />
+
+        <PushPermissionToggle vapidPublicKey={process.env.VAPID_PUBLIC_KEY!} />
 
         <form
           action={async () => {

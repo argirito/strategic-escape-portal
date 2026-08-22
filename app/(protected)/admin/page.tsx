@@ -75,6 +75,15 @@ const AdminPage = async () => {
             <Link href="/admin/community">Open Community</Link>
           </Button>
         </CardWrapper>
+
+        <CardWrapper
+          title="Announcements"
+          description="Publish an announcement, with a push notification, to a retreat"
+        >
+          <Button asChild>
+            <Link href="/admin/announcements">Open Announcements</Link>
+          </Button>
+        </CardWrapper>
       </div>
     </main>
   )

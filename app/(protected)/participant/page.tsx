@@ -25,7 +25,12 @@ const ParticipantPage = async () => {
   ])
 
   return (
-    <main className="min-h-screen bg-brand-rose-300 px-4 pt-4 pb-12 md:pt-12">
+    // pt-16 on mobile, not pt-4: with the header hidden there, the itinerary
+    // card was the very first thing rendered and collided with
+    // AnnouncementBell's fixed top-4 right-4 position, reported live.
+    // md:pt-12 unaffected, the bell only shows up on mobile-relevant
+    // spacing concerns since the header (with its own clearance) is back.
+    <main className="min-h-screen bg-brand-rose-300 px-4 pt-16 pb-12 md:pt-12">
       <div className="mx-auto flex max-w-2xl flex-col gap-8">
         {/* Hidden on mobile: this page's whole header (avatar, email, sign
             out) is now redundant with the Profile tab, reported live by the
