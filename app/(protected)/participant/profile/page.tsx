@@ -5,21 +5,27 @@ import { getWaiverStatus } from '../waiver/actions'
 import { getIntakeAnswers } from '../actions'
 import { AvatarButton } from '@/components/avatar/AvatarButton'
 import { Button } from '@/components/ui/button'
-import { ProfileForm } from './ProfileForm'
+import { IntakeAccordion } from '../IntakeAccordion'
 
 export const metadata: Metadata = {
   title: 'Your profile'
 }
 
-// No nav entry to this page yet on purpose: the route exists ahead of
-// Feature 13 (Bottom Navigation, still blocked), which will be the one to
-// expose the actual tab/link once it lands.
+// Reachable via the Profile tab in ParticipantBottomNav now that Feature 13
+// (Bottom Navigation) has landed.
 //
 // Doesn't reuse DashboardHeader: this page's own header intentionally gives
 // the avatar more presence (large, matching the title+subtitle block's
 // height) and moves sign out to the bottom, centered, a layout specific to
 // this profile page, not the two dashboards that still use DashboardHeader
 // unchanged.
+//
+// Shows the full IntakeAccordion (all 6 fields), not just
+// preferredName/flightInfo: originally scoped down per Feature 14's own
+// spec (the other 4 fields deliberately excluded), reopened directly by the
+// user once /participant hid this same accordion on mobile (redundant with
+// this page), which would otherwise have left no mobile path at all to
+// edit emergency contact, medical conditions, special needs, or allergies.
 const ProfilePage = async () => {
   // Same defense-in-depth re-check as /participant itself.
   const { accepted } = await getWaiverStatus()
@@ -47,10 +53,7 @@ const ProfilePage = async () => {
           </div>
         </div>
 
-        <ProfileForm
-          initialPreferredName={intakeAnswers.preferredName}
-          initialFlightInfo={intakeAnswers.flightInfo}
-        />
+        <IntakeAccordion initialAnswers={intakeAnswers} />
 
         <form
           action={async () => {
