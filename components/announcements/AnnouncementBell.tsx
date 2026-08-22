@@ -18,6 +18,8 @@ import {
   type AnnouncementListItem
 } from '@/app/(protected)/announcements/actions'
 
+const POLL_INTERVAL_MS = 3000
+
 // Fixed top-right, mounted once in participant/layout.tsx (not inside any
 // individual page's own header): confirmed directly that the participant
 // header is no longer consistent across the 4 tabs (hidden on mobile on
@@ -30,15 +32,47 @@ export const AnnouncementBell = () => {
   const [count, setCount] = useState(0)
   const [items, setItems] = useState<AnnouncementListItem[] | null>(null)
 
-  // Fetched once on mount, no polling: confirmed as a deliberate scope
-  // decision, the badge can go stale if the participant navigates between
-  // tabs without a reload, accepted rather than adding Community-style
-  // near-real-time polling for this feature. Skipped entirely on the
-  // waiver gate page, same reasoning as ParticipantBottomNav's own
+  // Polls the unread count every 3s while the tab is visible, paused via
+  // the Page Visibility API when it isn't, same pattern (and the same
+  // idempotent stopPolling-first guard against stacking intervals) already
+  // established and fixed in CommunityThread.tsx. Reopened directly by the
+  // user after trying the no-polling version live: the badge going stale
+  // between tab switches (originally a confirmed, accepted limitation)
+  // turned out to matter more in practice than expected. Skipped entirely
+  // on the waiver gate page, same reasoning as ParticipantBottomNav's own
   // self-exclusion there: nothing to show before the waiver is accepted.
   useEffect(() => {
     if (pathname === '/participant/waiver') return
-    getUnreadAnnouncementCount().then((result) => setCount(result.count))
+
+    let intervalId: ReturnType<typeof setInterval> | null = null
+
+    const poll = () => {
+      getUnreadAnnouncementCount().then((result) => setCount(result.count))
+    }
+
+    const stopPolling = () => {
+      if (intervalId) clearInterval(intervalId)
+      intervalId = null
+    }
+
+    const startPolling = () => {
+      stopPolling()
+      poll()
+      intervalId = setInterval(poll, POLL_INTERVAL_MS)
+    }
+
+    if (document.visibilityState === 'visible') startPolling()
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') startPolling()
+      else stopPolling()
+    }
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+
+    return () => {
+      stopPolling()
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+    }
   }, [pathname])
 
   if (pathname === '/participant/waiver') return null
